@@ -4,8 +4,12 @@ import type { LibraryGrantRole, LibraryGrantSubjectType } from '@/types';
 export interface GrantSubject {
   /** 用户或用户组的稳定标识。 */
   id: string;
-  /** 供授权管理员辨认的名称。 */
+  /** 用户昵称或用户组名称。 */
   name: string;
+  /** 用户登录名，用于区分重名账号。 */
+  username?: string | null;
+  /** 用户邮箱，用于区分重名账号。 */
+  email?: string | null;
 }
 
 /** 新增授权弹窗交给权限页保存的选择结果。 */

@@ -30,6 +30,21 @@
           </div>
         </div>
       </el-form-item>
+      <el-form-item label="分类">
+        <el-select
+          v-model="form.categoryId"
+          class="w-full"
+          clearable
+          placeholder="未分类"
+        >
+          <el-option
+            v-for="category in categories"
+            :key="category.id"
+            :label="category.name"
+            :value="category.id"
+          />
+        </el-select>
+      </el-form-item>
       <el-form-item label="状态">
         <el-switch
           v-model="form.enabled"
@@ -54,11 +69,27 @@
 </template>
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
-import { ElButton, ElForm, ElFormItem, ElInput, ElSwitch } from 'element-plus';
+import {
+  ElButton,
+  ElForm,
+  ElFormItem,
+  ElInput,
+  ElOption,
+  ElSelect,
+  ElSwitch,
+} from 'element-plus';
 import { VDialog } from '@repo/ui';
 import { api, notify } from '@/utils';
 import type { FormInstance, FormRules } from 'element-plus';
-import type { DictionaryInfo, DictionaryInput } from '@/types';
+import type {
+  DictionaryCategoryInfo,
+  DictionaryInfo,
+  DictionaryInput,
+} from '@/types';
+
+const props = defineProps<{ categories: DictionaryCategoryInfo[] }>();
+/** 新建字典时聚焦指定分类，仍可在表单中调整归属。 */
+const presetCategoryId = ref<string | null>();
 
 const emit = defineEmits<{ saved: [] }>();
 const visible = ref(false);
@@ -68,6 +99,7 @@ const formRef = ref<FormInstance>();
 const form = ref<DictionaryInput>({
   code: '',
   name: '',
+  categoryId: null,
   enabled: true,
   remark: '',
 });
@@ -91,12 +123,27 @@ const rules: FormRules = {
 };
 
 /** 打开独立表单，编辑时保留不可修改的稳定编码。 */
-async function open(row?: DictionaryInfo): Promise<void> {
+async function open(row?: DictionaryInfo, categoryId?: string): Promise<void> {
   title.value = '新建字典';
-  form.value = { code: '', name: '', enabled: true, remark: '' };
+  presetCategoryId.value = categoryId ?? null;
+  form.value = {
+    code: '',
+    name: '',
+    categoryId: presetCategoryId.value,
+    enabled: true,
+    remark: '',
+  };
   if (row) {
     title.value = '编辑字典';
-    form.value = { ...row };
+    presetCategoryId.value = undefined;
+    form.value = {
+      id: row.id,
+      code: row.code,
+      name: row.name,
+      categoryId: row.categoryId,
+      enabled: row.enabled,
+      remark: row.remark,
+    };
   }
   visible.value = true;
   await nextTick();

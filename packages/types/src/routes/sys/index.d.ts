@@ -285,6 +285,8 @@ export interface UserGroupMemberInfo {
   nickname: string;
   /** 登录名。搜索候选项会带上，便于和昵称区分。 */
   username?: string;
+  /** 邮箱；用于区分重名账号。 */
+  email?: string | null;
 }
 
 /** 用户组管理接口。 */
@@ -299,7 +301,7 @@ export type GroupAction = ApiMultAction<{
   };
   detail: {
     req: { userGroupId: string };
-    resp: UserGroupInfo & { members: UserGroupMemberInfo[] };
+    resp: UserGroupInfo;
   };
   create: {
     req: { name: string; description?: string };
@@ -314,12 +316,31 @@ export type GroupAction = ApiMultAction<{
     resp: 'ok';
   };
   'member-save': {
-    req: { userGroupId: string; userIds: string[] };
-    resp: UserGroupInfo & { members: UserGroupMemberInfo[] };
+    req: {
+      userGroupId: string;
+      addUserIds?: string[];
+      removeUserIds?: string[];
+      addMatchingSearch?: string;
+    };
+    resp: UserGroupInfo;
   };
   'user-search': {
-    req: { search?: string };
-    resp: { list: UserGroupMemberInfo[] };
+    req: {
+      userGroupId: string;
+      search?: string;
+      limit?: number[];
+      withCount?: boolean;
+    };
+    resp: { list: UserGroupMemberInfo[]; count: number };
+  };
+  'member-list': {
+    req: {
+      userGroupId: string;
+      search?: string;
+      limit?: number[];
+      withCount?: boolean;
+    };
+    resp: { list: UserGroupMemberInfo[]; count: number };
   };
 }>;
 

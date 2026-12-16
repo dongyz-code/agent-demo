@@ -50,6 +50,10 @@ export type DocumentsAction = ApiMultAction<{
   'library-grant-list': LibraryAction['library-grant-list'];
   /** 替换资料库授权。 */
   'library-grant-save': LibraryAction['library-grant-save'];
+  /** 批量新增资料库授权。 */
+  'library-grant-add': LibraryAction['library-grant-add'];
+  /** 按授权标识修改或撤销资料库授权。 */
+  'library-grant-update': LibraryAction['library-grant-update'];
   /** 搜索可加入授权的用户或用户组。 */
   'library-subject-search': LibraryAction['library-subject-search'];
   /** 当前用户可检索的资料库。 */

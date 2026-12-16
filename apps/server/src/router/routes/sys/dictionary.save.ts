@@ -2,6 +2,7 @@ import { adminPermissionKey } from '@repo/shared/permission';
 import { routerHandler } from '@/router/utils.js';
 import { saveDictionary } from '@/hooks/dictionaries.js';
 import {
+  dictionaryIdSchema,
   dictionaryBaseProperties,
   dictionaryCodeSchema,
 } from './dictionary.schema.js';
@@ -17,6 +18,7 @@ const { api } = routerHandler({
       properties: {
         ...dictionaryBaseProperties,
         code: dictionaryCodeSchema,
+        categoryId: { anyOf: [dictionaryIdSchema, { type: 'null' }] },
         name: { type: 'string', minLength: 1, maxLength: 100 },
       },
       required: ['code', 'name', 'enabled', 'remark'],

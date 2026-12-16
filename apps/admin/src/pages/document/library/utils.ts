@@ -86,7 +86,10 @@ export function grantKey(
 export function grantLabel(grant: LibraryGrantInfo): string {
   if (grant.subjectType === 'user' && grant.subjectId === '-')
     return '系统管理员';
-  return grant.subjectName.trim() || grant.subjectId;
+  const name = grant.subjectName.trim() || grant.subjectId;
+  if (grant.subjectUsername) return `${name}（${grant.subjectUsername}）`;
+  if (grant.subjectEmail) return `${name}（${grant.subjectEmail}）`;
+  return name;
 }
 
 /**

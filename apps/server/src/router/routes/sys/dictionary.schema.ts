@@ -10,6 +10,7 @@ export const dictionaryBaseProperties = {
 export const dictionaryQueryProperties = {
   search: { type: 'string', maxLength: 120 },
   enabled: { type: 'boolean' },
+  categoryId: { type: 'string', maxLength: 36 },
   limit: {
     type: 'array',
     minItems: 2,
@@ -23,4 +24,9 @@ export const dictionaryCodeSchema = {
   minLength: 1,
   maxLength: 100,
   pattern: '^[a-z][a-z0-9_]*$',
+} as const;
+/** 字典项回显样式枚举，与 DictionaryTagType 保持一致。 */
+export const dictionaryTagTypeSchema = {
+  type: 'string',
+  enum: ['default', 'blue', 'green', 'orange', 'red'],
 } as const;

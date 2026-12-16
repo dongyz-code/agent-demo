@@ -64,7 +64,7 @@ function errorOrRespHandle(payload: AxiosResponse | AxiosError<unknown>) {
   }
 }
 
-export const { api } = getAxios<API>({
+export const { api, axios: apiAxios } = getAxios<API>({
   /** 默认都是POST，需要使用GET的单独标记 */
   cache: {},
   prefix: '/api',

@@ -28,7 +28,7 @@
     />
     <el-result v-if="failed" icon="warning" title="授权名单加载失败">
       <template #extra>
-        <el-button @click="loadGrants">重新加载</el-button>
+        <el-button @click="loadGrants(true)">重新加载</el-button>
       </template>
     </el-result>
     <v-table
@@ -71,10 +71,10 @@
         </el-button>
       </template>
     </v-table>
+    <component :is="pageComponent" @update:model-value="loadGrants()" />
     <grant-add-dialog
       :visible="addVisible"
       :library-id="library.libraryId"
-      :grants="grants"
       @close="addVisible = false"
       @saved="acceptGrants"
     />
@@ -84,27 +84,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { ElButton, ElOption, ElResult, ElSelect } from 'element-plus';
-import { VSchemaForm, VTable } from '@repo/ui';
+import { VSchemaForm, VTable, usePage } from '@repo/ui';
 
 import { useStore } from '@/models';
 import { api, confirm, notify } from '@/utils';
 import GrantAddDialog from './GrantAddDialog.vue';
-import {
-  grantKey,
-  grantLabel,
-  libraryRoleLabels,
-  toGrantInputs,
-} from '../utils';
+import { grantLabel, libraryRoleLabels } from '../utils';
 
-import type {
-  LibraryGrantInfo,
-  LibraryGrantInput,
-  LibraryGrantRole,
-  LibraryInfo,
-} from '@/types';
+import type { LibraryGrantInfo, LibraryGrantRole, LibraryInfo } from '@/types';
 import type { SchemaFormColumn, TableRow } from '@repo/ui';
 
-/** 名单筛选仅影响展示，提交时始终保留完整授权。 */
+/** 名单筛选由服务端执行，降低大规模授权列表的传输量。 */
 interface GrantSearchForm extends Record<string, unknown> {
   /** 用户或用户组名称关键词。 */
   search?: string;
@@ -121,6 +111,7 @@ const emit = defineEmits<{
 }>();
 const store = useStore();
 const grants = ref<(LibraryGrantInfo & Record<string, unknown>)[]>([]);
+const shownGrants = computed(() => grants.value);
 const selected = ref<LibraryGrantInfo[]>([]);
 const searchForm = ref<GrantSearchForm>({});
 const appliedSearch = ref<GrantSearchForm>({});
@@ -129,14 +120,18 @@ const failed = ref(false);
 const saving = ref(false);
 const addVisible = ref(false);
 const tableKey = ref(0);
+const { pageComponent, pageRange, setPageData, pageData } = usePage({
+  page: { size: 30 },
+});
+let grantRequestSequence = 0;
+let knownGrantCount = 0;
 const canManage = computed(
   () =>
     props.library.myRole === 'manager' &&
     store.hasPermission('actions.documents.library-grant'),
 );
-const managerCount = computed(
-  () => grants.value.filter((grant) => grant.role === 'manager').length,
-);
+const managerTotal = ref(0);
+const managerCount = computed(() => managerTotal.value);
 const accessHint = computed(() => {
   if (props.library.visibility === 'published')
     return '全员可使用；以下为单独授权，取消后仍可能拥有全员使用权限。';
@@ -146,7 +141,7 @@ const accessHint = computed(() => {
 const searchColumns: SchemaFormColumn<GrantSearchForm>[] = [
   {
     dataIndex: 'search',
-    title: '成员名称',
+    title: '成员名称、登录名或邮箱',
     valueType: 'text',
     fieldProps: { clearable: true },
   },
@@ -181,22 +176,13 @@ const columns = computed<TableRow[]>(() => {
     });
   return result;
 });
-const shownGrants = computed(() =>
-  grants.value.filter((grant) => {
-    const keyword = appliedSearch.value.search?.trim().toLocaleLowerCase();
-    if (keyword && !grantLabel(grant).toLocaleLowerCase().includes(keyword))
-      return false;
-    if (appliedSearch.value.role && grant.role !== appliedSearch.value.role)
-      return false;
-    return true;
-  }),
-);
-
-/** 应用本地筛选并重置实际表格选择，避免误操作隐藏成员。 */
+/** 应用服务端筛选并重置实际表格选择，避免误操作隐藏成员。 */
 function applySearch() {
   appliedSearch.value = { ...searchForm.value };
   selected.value = [];
   tableKey.value += 1;
+  setPageData({ current: 1 });
+  void loadGrants(true);
 }
 
 /**
@@ -222,53 +208,78 @@ function canSelectGrant(row: Record<string, unknown>) {
  * @param rows 勾选的授权行。
  */
 function selectGrants(rows: LibraryGrantInfo[]) {
-  selected.value = rows;
+  selected.value = rows.filter(
+    (row) => row.role !== 'manager' || managerCount.value > 1,
+  );
 }
 
-/**
- * 接收服务端确认后的完整名单，再刷新父页身份和统计。
- * @param next 保存接口或新增弹窗返回的实际授权。
- */
-function acceptGrants(next: LibraryGrantInfo[]) {
-  grants.value = next.map((grant) => ({ ...grant }));
+/** 新增授权成功后刷新当前页、统计和资料库身份。 */
+async function acceptGrants() {
   selected.value = [];
   tableKey.value += 1;
   addVisible.value = false;
+  await loadGrants(true);
   emit('changed');
 }
 
 /** 加载失败时禁止新增，避免以空名单覆盖尚未读取的授权。 */
-async function loadGrants() {
+async function loadGrants(withCount = false) {
+  const sequence = ++grantRequestSequence;
   loading.value = true;
   failed.value = false;
+  selected.value = [];
+  tableKey.value += 1;
   try {
     const result = await api('/documents/library-grant-list', {
       libraryId: props.library.libraryId,
+      search: appliedSearch.value.search,
+      subjectType: undefined,
+      role: appliedSearch.value.role,
+      limit: pageRange.value,
+      withCount,
     });
+    if (sequence !== grantRequestSequence) return;
     grants.value = result.list.map((grant) => ({ ...grant }));
+    managerTotal.value = result.managerCount;
+    if (withCount) {
+      knownGrantCount = result.count;
+      setPageData({ total: result.count });
+      const lastPage = Math.max(
+        1,
+        Math.ceil(result.count / pageData.value.size),
+      );
+      if (pageData.value.current > lastPage) {
+        setPageData({ current: lastPage });
+        await loadGrants();
+        return;
+      }
+    }
   } catch {
+    if (sequence !== grantRequestSequence) return;
     failed.value = true;
   } finally {
-    loading.value = false;
+    if (sequence === grantRequestSequence) loading.value = false;
   }
 }
 
-/**
- * 保存完整名单，服务器确认前不改变界面或成员权限。
- * @param next 要保留的完整授权。
- */
-async function persist(next: LibraryGrantInput[]) {
+/** 通过授权对象更新角色，服务端按唯一主体更新，不传完整授权名单。 */
+async function persistRole(grant: LibraryGrantInfo, role: LibraryGrantRole) {
   if (!canManage.value || saving.value) return;
   saving.value = true;
   try {
-    const result = await api('/documents/library-grant-save', {
+    await api('/documents/library-grant-update', {
       libraryId: props.library.libraryId,
-      grants: toGrantInputs(next),
+      update: {
+        subjectType: grant.subjectType,
+        subjectId: grant.subjectId,
+        role,
+      },
     });
-    acceptGrants(result.list);
-    notify('success', '授权已更新');
+    await loadGrants();
+    emit('changed');
+    notify('success', '授权身份已更新');
   } catch {
-    // 保存失败保留服务器上次确认的名单，不把失败变更显示为已生效。
+    // 保存失败时保留原身份。
   } finally {
     saving.value = false;
   }
@@ -286,12 +297,7 @@ async function setRole(grant: LibraryGrantInfo, role: LibraryGrantRole) {
     message: '此修改立即生效。如果修改自己的身份，你也可能失去管理权限。',
     opt: { confirmButtonText: '变更身份' },
     async confirmCallback() {
-      await persist(
-        grants.value.map((item) => {
-          if (grantKey(item) === grantKey(grant)) return { ...item, role };
-          return item;
-        }),
-      );
+      await persistRole(grant, role);
     },
   });
 }
@@ -306,9 +312,10 @@ function removeSelected() {
  * @param targets 需要取消的完整授权行。
  */
 async function removeGrants(targets: LibraryGrantInfo[]) {
-  const keys = new Set(targets.map(grantKey));
-  const next = grants.value.filter((grant) => !keys.has(grantKey(grant)));
-  if (!next.some((grant) => grant.role === 'manager')) {
+  const managerRemovals = targets.filter(
+    (grant) => grant.role === 'manager',
+  ).length;
+  if (managerCount.value - managerRemovals < 1) {
     notify('warning', '至少保留一名管理员，请取消勾选一名管理员后重试');
     return;
   }
@@ -318,12 +325,43 @@ async function removeGrants(targets: LibraryGrantInfo[]) {
       '其他用户组、单独授权和全员使用权限仍可能让这些成员继续访问。取消自己的授权可能使你失去访问权限。',
     opt: { confirmButtonText: '取消授权' },
     async confirmCallback() {
-      await persist(next);
+      if (!canManage.value || saving.value) return;
+      saving.value = true;
+      try {
+        await api('/documents/library-grant-update', {
+          libraryId: props.library.libraryId,
+          removeGrantIds: targets.map((grant) => grant.libraryGrantId),
+        });
+        selected.value = [];
+        tableKey.value += 1;
+        const removedIds = new Set(
+          targets.map((grant) => grant.libraryGrantId),
+        );
+        const actualRemovedCount = grants.value.filter((grant) =>
+          removedIds.has(grant.libraryGrantId),
+        ).length;
+        knownGrantCount = Math.max(0, knownGrantCount - actualRemovedCount);
+        setPageData({ total: knownGrantCount });
+        const lastPage = Math.max(
+          1,
+          Math.ceil(knownGrantCount / pageData.value.size),
+        );
+        if (pageData.value.current > lastPage) {
+          setPageData({ current: lastPage });
+        }
+        await loadGrants(true);
+        emit('changed');
+        notify('success', `已取消 ${targets.length} 项授权`);
+      } catch {
+        // 失败时保留服务端确认的当前名单。
+      } finally {
+        saving.value = false;
+      }
     },
   });
 }
 
 onMounted(() => {
-  void loadGrants();
+  void loadGrants(true);
 });
 </script>

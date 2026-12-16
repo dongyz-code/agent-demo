@@ -49,6 +49,10 @@ export interface LibraryGrantInfo {
   subjectId: string;
   /** 用户昵称或用户组名称。 */
   subjectName: string;
+  /** 用户登录名，用户授权行提供，用于区分重名账号。 */
+  subjectUsername?: string;
+  /** 用户邮箱，用户授权行提供，用于区分重名账号。 */
+  subjectEmail?: string | null;
   /** 授权身份。 */
   role: LibraryGrantRole;
   /** 添加人标识。 */
@@ -116,20 +120,59 @@ export type LibraryAction = ApiMultAction<{
     resp: LibraryInfo;
   };
   'library-grant-list': {
-    body: { libraryId: string };
-    resp: { list: LibraryGrantInfo[] };
+    body: {
+      libraryId: string;
+      search?: string;
+      subjectType?: LibraryGrantSubjectType;
+      role?: LibraryGrantRole;
+      limit?: number[];
+      withCount?: boolean;
+    };
+    resp: { list: LibraryGrantInfo[]; count: number; managerCount: number };
   };
   'library-grant-save': {
     body: { libraryId: string; grants: LibraryGrantInput[] };
     resp: { list: LibraryGrantInfo[] };
+  };
+  'library-grant-add': {
+    body: {
+      libraryId: string;
+      subjectType: LibraryGrantSubjectType;
+      subjectIds?: string[];
+      search?: string;
+      role: LibraryGrantRole;
+    };
+    resp: { ok: true };
+  };
+  'library-grant-update': {
+    body: {
+      libraryId: string;
+      removeGrantIds?: string[];
+      update?: {
+        subjectType: LibraryGrantSubjectType;
+        subjectId: string;
+        role: LibraryGrantRole;
+      };
+    };
+    resp: { ok: true };
   };
   'library-subject-search': {
     body: {
       libraryId: string;
       subjectType: LibraryGrantSubjectType;
       search?: string;
+      limit?: number[];
+      withCount?: boolean;
     };
-    resp: { list: { id: string; name: string }[] };
+    resp: {
+      list: {
+        id: string;
+        name: string;
+        username?: string | null;
+        email?: string | null;
+      }[];
+      count: number;
+    };
   };
   /** 客户端检索范围。只返回当前用户可使用的未归档库。 */
   'library-usable-list': {

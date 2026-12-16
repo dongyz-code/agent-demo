@@ -8,6 +8,9 @@
     :show-close="!saving"
     append-to-body
   >
+    <div class="mb-4 rounded bg-gray-50 px-3 py-2 text-sm text-gray-600">
+      所属字典：{{ dictionaryName }}
+    </div>
     <el-form
       ref="formRef"
       :model="form"
@@ -75,6 +78,10 @@ import type { FormInstance, FormRules } from 'element-plus';
 import type { DictionaryItemInfo, DictionaryItemInput } from '@/types';
 
 const emit = defineEmits<{ saved: [] }>();
+const props = defineProps<{
+  /** 当前字典名称，用于在弹窗中确认所属类型。 */
+  dictionaryName: string;
+}>();
 const visible = ref(false);
 const saving = ref(false);
 const title = ref('新建字典项');

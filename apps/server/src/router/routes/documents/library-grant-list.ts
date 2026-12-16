@@ -14,7 +14,7 @@ const { api } = routerHandler({
       'user',
       'admin',
     );
-    return { list: await listLibraryGrants(body.libraryId) };
+    return await listLibraryGrants(body.libraryId, body);
   },
 });
 

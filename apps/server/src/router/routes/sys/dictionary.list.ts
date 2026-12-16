@@ -14,6 +14,7 @@ const { api } = routerHandler({
       properties: {
         search: dictionaryQueryProperties.search,
         enabled: dictionaryQueryProperties.enabled,
+        categoryId: dictionaryQueryProperties.categoryId,
         limit: dictionaryQueryProperties.limit,
       },
       required: [],

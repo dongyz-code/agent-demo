@@ -4,6 +4,7 @@ import { saveDictionaryItem } from '@/hooks/dictionaries.js';
 import {
   dictionaryIdSchema,
   dictionaryBaseProperties,
+  dictionaryTagTypeSchema,
 } from './dictionary.schema.js';
 
 const { api } = routerHandler({
@@ -19,9 +20,20 @@ const { api } = routerHandler({
         dictionaryId: dictionaryIdSchema,
         label: { type: 'string', minLength: 1, maxLength: 100 },
         value: { type: 'string', minLength: 1, maxLength: 100 },
+        tagType: dictionaryTagTypeSchema,
+        isDefault: { type: 'boolean' },
         sort: { type: 'integer', minimum: 0, maximum: 2147483647 },
       },
-      required: ['dictionaryId', 'label', 'value', 'sort', 'enabled', 'remark'],
+      required: [
+        'dictionaryId',
+        'label',
+        'value',
+        'tagType',
+        'isDefault',
+        'sort',
+        'enabled',
+        'remark',
+      ],
     },
   },
   handler: async ({ body, operator }) => {

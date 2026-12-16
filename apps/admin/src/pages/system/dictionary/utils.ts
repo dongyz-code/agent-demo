@@ -1,28 +1,11 @@
-import type { SchemaFormColumn, TableRow } from '@repo/ui';
-import type { DictionaryQuery } from '@/types';
+import type { TableRow } from '@repo/ui';
+import type { DictionaryQuery, DictionaryTagType } from '@/types';
 
-/** 搜索表单的状态选项由 schema-form 以字符串提交。 */
+/** 字典项搜索表单；状态筛选以字符串提交，转换为接口布尔值时使用 dictionaryQuery。 */
 export type DictionarySearchForm = {
   search?: string;
   enabled?: string;
 };
-
-/** 类型和字典项共用名称/值关键词与启停筛选。 */
-export const searchColumns: SchemaFormColumn<DictionarySearchForm>[] = [
-  {
-    dataIndex: 'search',
-    title: '关键词',
-    valueType: 'text',
-    fieldProps: { clearable: true },
-  },
-  {
-    dataIndex: 'enabled',
-    title: '状态',
-    valueType: 'select',
-    valueEnum: { true: '启用', false: '停用' },
-    fieldProps: { clearable: true },
-  },
-];
 
 /** 将表单状态选项转换为接口布尔值，空选项不参与筛选。 */
 export function dictionaryQuery(form: DictionarySearchForm): DictionaryQuery {
@@ -35,27 +18,28 @@ export function dictionaryQuery(form: DictionarySearchForm): DictionaryQuery {
   return query;
 }
 
-/** 类型列表，字典项通过行内入口维护。 */
-export const dictionaryRows: TableRow[] = [
-  { label: '字典名称', value: 'name', minWidth: 160 },
-  { label: '字典编码', value: 'code', minWidth: 180 },
-  { label: '状态', value: 'enabled', slot: 'enabled', width: 90 },
-  { label: '备注', value: 'remark', minWidth: 180 },
-  {
-    label: '操作',
-    value: 'actions',
-    slot: 'actions',
-    width: 200,
-    fixed: 'right',
-  },
-];
+/** 字典项编码校验规则：小写字母开头，仅含小写字母、数字和下划线。 */
+export const DICTIONARY_CODE_PATTERN = /^[a-z][a-z0-9_]*$/;
 
-/** 选项按排序升序展示，值保持字符串格式。 */
+/** 回显样式枚举值对应的 el-tag type 与中文标签；集中维护避免前后端散落。 */
+export const tagTypeMeta: Record<
+  DictionaryTagType,
+  { elType: 'info' | 'primary' | 'success' | 'warning' | 'danger'; label: string }
+> = {
+  default: { elType: 'info', label: '默认' },
+  blue: { elType: 'primary', label: '蓝色' },
+  green: { elType: 'success', label: '绿色' },
+  orange: { elType: 'warning', label: '橙色' },
+  red: { elType: 'danger', label: '红色' },
+};
+
+/** 字典项表格列定义；顺序与 ui.html 原型保持一致。 */
 export const itemRows: TableRow[] = [
-  { label: '标签', value: 'label', minWidth: 140 },
-  { label: '字典值', value: 'value', minWidth: 140 },
-  { label: '排序', value: 'sort', width: 80 },
-  { label: '状态', value: 'enabled', slot: 'enabled', width: 80 },
+  { label: '排序', value: 'sort', width: 70 },
+  { label: '字典标签', value: 'label', slot: 'label', minWidth: 140 },
+  { label: '字典值', value: 'value', slot: 'value', minWidth: 140 },
+  { label: '是否默认', value: 'isDefault', slot: 'isDefault', width: 100 },
+  { label: '状态', value: 'enabled', slot: 'enabled', width: 90 },
   { label: '备注', value: 'remark', minWidth: 160 },
   {
     label: '操作',

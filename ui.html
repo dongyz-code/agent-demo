@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>字典管理 - 企业级中后台系统</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: {
+              50: '#EFF6FF',
+              100: '#DBEAFE',
+              200: '#BFDBFE',
+              500: '#3B82F6',
+              600: '#2563EB',
+              700: '#1D4ED8',
+            },
+            surface: '#F4F6F9',
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"PingFang SC"', '"Microsoft YaHei"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          boxShadow: {
+            'card': '0 1px 2px 0 rgba(15, 23, 42, 0.04), 0 1px 3px 0 rgba(15, 23, 42, 0.02)',
+            'popover': '0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.05)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 自定义滚动条，保持中后台清爽质感 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    /* 树形引导线样式 */
+    .tree-children-container {
+      position: relative;
+    }
+    .tree-children-container::before {
+      content: '';
+      position: absolute;
+      left: 11px;
+      top: 0;
+      bottom: 8px;
+      width: 1px;
+      background-color: #E2E8F0;
+    }
+
+    /* 开关组件平滑过渡 */
+    .switch-track {
+      transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .switch-thumb {
+      transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Toast 动画 */
+    @keyframes toastSlideIn {
+      from {
+        opacity: 0;
+        transform: translate(-50%, -12px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+    .toast-animate {
+      animation: toastSlideIn 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-surface text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- ==================== 顶部 Header ==================== -->
+  <header class="bg-white border-b border-slate-200/80 sticky top-0 z-20">
+    <div class="max-w-[1680px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <!-- 左侧标题区 -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-primary-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- 字典图标 SVG -->
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-semibold text-slate-900 tracking-tight truncate">字典管理</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary-50 text-primary-700 border border-primary-100">
+              多级层级架构
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 truncate hidden sm:block">统一维护系统基础与业务域的层级化数据字典及枚举映射</p>
+        </div>
+      </div>
+
+      <!-- 右侧操作区 -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button
+          id="btnRefreshCache"
+          onclick="handleRefreshCache()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:text-primary-600 hover:border-primary-200 active:scale-[0.99] transition shadow-xs"
+        >
+          <svg id="refreshIcon" class="w-4 h-4 transition-transform duration-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>刷新缓存</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主体左右分栏布局 ==================== -->
+  <main class="flex-1 max-w-[1680px] w-full mx-auto p-4 sm:p-5 flex flex-col lg:flex-row gap-4 sm:gap-5 min-h-0">
+
+    <!-- 左侧面板：字典类型层级树 (宽约 320px) -->
+    <aside class="w-full lg:w-[320px] xl:w-[340px] shrink-0 bg-white rounded-xl border border-slate-200/80 shadow-card flex flex-col lg:h-[calc(100vh-104px)] lg:sticky lg:top-[84px] overflow-hidden">
+      <!-- 面板头部 -->
+      <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+          </svg>
+          <h2 class="text-sm font-semibold text-slate-900">字典类型层级</h2>
+        </div>
+        <button
+          onclick="openNodeModal('create', null)"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition shadow-xs"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>新增</span>
+        </button>
+      </div>
+
+      <!-- 搜索框 -->
+      <div class="px-3.5 pt-3 pb-2">
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            id="treeSearchInput"
+            type="text"
+            placeholder="搜索类型名称或编码..."
+            oninput="handleTreeSearch(this.value)"
+            class="w-full pl-9 pr-8 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-700 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition"
+          />
+          <button
+            id="clearTreeSearchBtn"
+            onclick="clearTreeSearch()"
+            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded"
+            title="清空搜索"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 快捷工具条 -->
+      <div class="px-3.5 py-2 border-b border-slate-100 flex items-center justify-between text-xs text-slate-500 bg-slate-50/50">
+        <div class="flex items-center gap-2">
+          <button onclick="expandAllNodes()" class="hover:text-primary-600 transition font-medium">全部展开</button>
+          <span class="text-slate-300">|</span>
+          <button onclick="collapseAllNodes()" class="hover:text-primary-600 transition font-medium">全部折叠</button>
+        </div>
+        <span id="treeNodeCount" class="text-slate-400 font-medium">共 0 个节点</span>
+      </div>
+
+      <!-- 树形列表容器 -->
+      <div id="treeContainer" class="flex-1 overflow-y-auto p-2.5 space-y-0.5 max-h-[380px] lg:max-h-none">
+        <!-- 由 JS 动态渲染 -->
+      </div>
+
+      <!-- 底部图例说明 -->
+      <div class="px-3.5 py-2.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between text-[11px] text-slate-500">
+        <div class="flex items-center gap-3">
+          <span class="inline-flex items-center gap-1">
+            <span class="w-2 h-2 rounded-xs bg-amber-400"></span> 分类目录
+          </span>
+          <span class="inline-flex items-center gap-1">
+            <span class="w-2 h-2 rounded-xs bg-primary-500"></span> 字典类型
+          </span>
+        </div>
+        <span class="text-slate-400">悬停节点可操作</span>
+      </div>
+    </aside>
+
+    <!-- 右侧面板：字典项管理主区域 -->
+    <section class="flex-1 min-w-0 flex flex-col gap-4">
+      <!-- 面包屑导航栏 -->
+      <div class="bg-white rounded-xl border border-slate-200/80 shadow-card px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+        <nav id="breadcrumbContainer" aria-label="层级路径" class="flex items-center flex-wrap gap-1 text-sm">
+          <!-- 由 JS 动态渲染 -->
+        </nav>
+        <div id="breadcrumbNodeBadge" class="shrink-0">
+          <!-- 由 JS 动态渲染 -->
+        </div>
+      </div>
+
+      <!-- 动态主内容区（根据选中节点类型为“分类目录”或“字典类型”切换视图） -->
+      <div id="rightMainContent" class="flex-1 flex flex-col gap-4 min-w-0">
+        <!-- 由 JS 动态渲染 -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 弹窗：新增 / 编辑字典类型节点 ==================== -->
+  <div id="nodeModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/40 backdrop-blur-[2px]">
+    <div class="bg-white rounded-xl shadow-popover border border-slate-200/80 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="nodeModalTitle" class="text-base font-semibold text-slate-900">新增字典类型节点</h3>
+        <button onclick="closeNodeModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="nodeForm" onsubmit="submitNodeForm(event)" class="p-5 space-y-4">
+        <input type="hidden" id="nodeFormId" />
+
+        <!-- 上级节点选择 -->
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">上级节点</label>
+          <select id="nodeFormParentId" class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition">
+            <!-- 动态填充带缩进的层级选项 -->
+          </select>
+          <p class="mt-1 text-xs text-slate-400">可选择任意「分类目录」作为父级，或设为顶级根节点</p>
+        </div>
+
+        <!-- 节点形态选择 -->
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">节点类型 <span class="text-red-500">*</span></label>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="relative flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50 transition has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50/40">
+              <input type="radio" name="nodeType" value="category" class="mt-0.5 text-primary-600 focus:ring-primary-500" />
+              <div>
+                <div class="text-sm font-medium text-slate-800 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-amber-400"></span> 分类目录
+                </div>
+                <div class="text-xs text-slate-500 mt-0.5">用于归类管理下级节点</div>
+              </div>
+            </label>
+            <label class="relative flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50 transition has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50/40">
+              <input type="radio" name="nodeType" value="dict" checked class="mt-0.5 text-primary-600 focus:ring-primary-500" />
+              <div>
+                <div class="text-sm font-medium text-slate-800 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-primary-500"></span> 字典类型
+                </div>
+                <div class="text-xs text-slate-500 mt-0.5">挂载具体的字典项列表</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- 名称与编码 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="nodeFormName" class="block text-sm font-medium text-slate-700 mb-1.5">名称 <span class="text-red-500">*</span></label>
+            <input id="nodeFormName" type="text" required placeholder="例如：订单状态" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition" />
+          </div>
+          <div>
+            <label for="nodeFormCode" class="block text-sm font-medium text-slate-700 mb-1.5">编码 <span class="text-red-500">*</span></label>
+            <input id="nodeFormCode" type="text" required placeholder="例如：order_status" class="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition" />
+          </div>
+        </div>
+
+        <!-- 备注 -->
+        <div>
+          <label for="nodeFormRemark" class="block text-sm font-medium text-slate-700 mb-1.5">描述备注</label>
+          <textarea id="nodeFormRemark" rows="2" placeholder="输入该分类或字典类型的业务用途说明..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition resize-none"></textarea>
+        </div>
+
+        <!-- 底部按钮 -->
+        <div class="pt-2 flex items-center justify-end gap-2.5 border-t border-slate-100">
+          <button type="button" onclick="closeNodeModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition">取消</button>
+          <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition shadow-xs">保存提交</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：新增 / 编辑字典项 ==================== -->
+  <div id="itemModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/40 backdrop-blur-[2px]">
+    <div class="bg-white rounded-xl shadow-popover border border-slate-200/80 w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="itemModalTitle" class="text-base font-semibold text-slate-900">新增字典项</h3>
+        <button onclick="closeItemModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="itemForm" onsubmit="submitItemForm(event)" class="p-5 space-y-4">
+        <input type="hidden" id="itemFormId" />
+
+        <!-- 所属字典类型路径展示 -->
+        <div class="px-3 py-2 bg-slate-50 border border-slate-200/70 rounded-lg flex items-center gap-2 text-xs text-slate-600">
+          <span class="text-slate-400 shrink-0">所属字典：</span>
+          <span id="itemFormPath" class="font-medium text-slate-800 truncate"></span>
+        </div>
+
+        <!-- 字典标签与键值 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="itemFormLabel" class="block text-sm font-medium text-slate-700 mb-1.5">字典标签 (Label) <span class="text-red-500">*</span></label>
+            <input id="itemFormLabel" type="text" required oninput="updateItemTagPreview()" placeholder="例如：待付款" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition" />
+          </div>
+          <div>
+            <label for="itemFormValue" class="block text-sm font-medium text-slate-700 mb-1.5">字典键值 (Value) <span class="text-red-500">*</span></label>
+            <input id="itemFormValue" type="text" required placeholder="例如：PENDING_PAY" class="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition" />
+          </div>
+        </div>
+
+        <!-- 回显样式选择与实时预览 -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-sm font-medium text-slate-700">回显样式 (Tag Color)</label>
+            <div class="flex items-center gap-1.5 text-xs text-slate-500">
+              <span>实时预览：</span>
+              <span id="itemTagPreview"></span>
+            </div>
+          </div>
+          <div class="grid grid-cols-5 gap-2">
+            <label class="cursor-pointer">
+              <input type="radio" name="itemTagType" value="default" onchange="updateItemTagPreview()" class="sr-only peer" />
+              <div class="py-1.5 text-center text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 text-slate-700 peer-checked:ring-2 peer-checked:ring-primary-500 peer-checked:border-primary-500 transition">默认</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="itemTagType" value="blue" onchange="updateItemTagPreview()" class="sr-only peer" />
+              <div class="py-1.5 text-center text-xs font-medium rounded-lg border border-blue-200 bg-blue-50 text-blue-700 peer-checked:ring-2 peer-checked:ring-primary-500 peer-checked:border-primary-500 transition">蓝色</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="itemTagType" value="green" onchange="updateItemTagPreview()" class="sr-only peer" />
+              <div class="py-1.5 text-center text-xs font-medium rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 peer-checked:ring-2 peer-checked:ring-primary-500 peer-checked:border-primary-500 transition">绿色</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="itemTagType" value="orange" onchange="updateItemTagPreview()" class="sr-only peer" />
+              <div class="py-1.5 text-center text-xs font-medium rounded-lg border border-amber-200 bg-amber-50 text-amber-700 peer-checked:ring-2 peer-checked:ring-primary-500 peer-checked:border-primary-500 transition">橙色</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="itemTagType" value="red" onchange="updateItemTagPreview()" class="sr-only peer" />
+              <div class="py-1.5 text-center text-xs font-medium rounded-lg border border-rose-200 bg-rose-50 text-rose-700 peer-checked:ring-2 peer-checked:ring-primary-500 peer-checked:border-primary-500 transition">红色</div>
+            </label>
+          </div>
+        </div>
+
+        <!-- 排序、默认与状态 -->
+        <div class="grid grid-cols-3 gap-4 pt-1">
+          <div>
+            <label for="itemFormSort" class="block text-sm font-medium text-slate-700 mb-1.5">排序号</label>
+            <input id="itemFormSort" type="number" min="0" value="1" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">是否默认</label>
+            <label class="inline-flex items-center gap-2 mt-2 cursor-pointer">
+              <input id="itemFormIsDefault" type="checkbox" class="w-4 h-4 rounded text-primary-600 border-slate-300 focus:ring-primary-500" />
+              <span class="text-sm text-slate-600">设为默认项</span>
+            </label>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">状态</label>
+            <select id="itemFormStatus" class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition">
+              <option value="1">启用</option>
+              <option value="0">停用</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 备注 -->
+        <div>
+          <label for="itemFormRemark" class="block text-sm font-medium text-slate-700 mb-1.5">备注</label>
+          <textarea id="itemFormRemark" rows="2" placeholder="可选填写该字典项的说明..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition resize-none"></textarea>
+        </div>
+
+        <!-- 底部按钮 -->
+        <div class="pt-2 flex items-center justify-end gap-2.5 border-t border-slate-100">
+          <button type="button" onclick="closeItemModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition">取消</button>
+          <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition shadow-xs">保存提交</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：删除二次确认 ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/40 backdrop-blur-[2px]">
+    <div class="bg-white rounded-xl shadow-popover border border-slate-200/80 w-full max-w-sm overflow-hidden p-5">
+      <div class="flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h3 id="confirmModalTitle" class="text-base font-semibold text-slate-900">确认删除</h3>
+          <p id="confirmModalDesc" class="mt-1.5 text-sm text-slate-500 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="mt-5 flex items-center justify-end gap-2.5">
+        <button onclick="closeConfirmModal()" class="px-3.5 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition">取消</button>
+        <button id="confirmModalOkBtn" class="px-3.5 py-2 text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition shadow-xs">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 全局 Toast 容器 ==================== -->
+  <div id="toastContainer" class="fixed top-5 left-1/2 -translate-x-1/2 z-[60] flex flex-col items-center gap-2 pointer-events-none"></div>
+
+  <!-- ==================== 核心交互逻辑 ==================== -->
+  <script>
+    /**
+     * 1. 预置演示数据：字典类型层级节点（扁平存储，通过 parentId 构建多级树）
+     */
+    let dictNodes = [
+      // 一级分类：系统基础
+      { id: 'n_sys_base', parentId: null, type: 'category', name: '系统基础', code: 'sys_base', status: 1, remark: '系统级通用基础枚举与全局配置字典' },
+      { id: 'n_sys_status', parentId: 'n_sys_base', type: 'dict', name: '通用状态', code: 'sys_common_status', status: 1, remark: '系统中通用的数据启用/停用状态标识' },
+      { id: 'n_sys_sex', parentId: 'n_sys_base', type: 'dict', name: '性别类型', code: 'sys_user_sex', status: 1, remark: '用户与联系人基础性别枚举' },
+      { id: 'n_sys_notice', parentId: 'n_sys_base', type: 'dict', name: '通知类型', code: 'sys_notice_type', status: 1, remark: '站内信、系统公告与告警消息分类' },
+
+      // 一级分类：业务配置
+      { id: 'n_biz_config', parentId: null, type: 'category', name: '业务配置', code: 'biz_config', status: 1, remark: '核心业务域（交易订单、客户关系等）字典集合' },
+      // 二级分类：订单相关
+      { id: 'n_biz_order', parentId: 'n_biz_config', type: 'category', name: '订单相关', code: 'biz_order', status: 1, remark: '涵盖订单全生命周期状态、支付渠道及售后原因' },
+      // 三级字典类型
+      { id: 'n_order_status', parentId: 'n_biz_order', type: 'dict', name: '订单状态', code: 'order_status', status: 1, remark: '电商交易主流程的订单流转状态枚举' },
+      { id: 'n_pay_method', parentId: 'n_biz_order', type: 'dict', name: '支付方式', code: 'pay_method', status: 1, remark: '收银台支持的在线及线下支付渠道' },
+      { id: 'n_refund_reason', parentId: 'n_biz_order', type: 'dict', name: '退款原因', code: 'refund_reason', status: 1, remark: '用户发起售后退款时可选的标准原因' },
+      // 二级分类：客户管理
+      { id: 'n_biz_crm', parentId: 'n_biz_config', type: 'category', name: '客户管理', code: 'biz_crm', status: 1, remark: 'CRM 客户分层与标签体系字典' },
+      // 三级字典类型
+      { id: 'n_crm_level', parentId: 'n_biz_crm', type: 'dict', name: '客户等级', code: 'crm_level', status: 1, remark: '基于年消费额与活跃度划分的客户价值等级' },
+
+      // 一级分类：区域与行业
+      { id: 'n_region_ind', parentId: null, type: 'category', name: '区域与行业', code: 'region_industry', status: 1, remark: '国家标准行业分类及业务大区维度字典' },
+      { id: 'n_industry_type', parentId: 'n_region_ind', type: 'dict', name: '行业分类', code: 'industry_type', status: 1, remark: '企业客户所属核心行业领域' },
+    ];
+
+    /**
+     * 2. 预置演示数据：字典项列表
+     */
+    let dictItems = [
+      // 通用状态
+      { id: 'i_1', dictId: 'n_sys_status', label: '启用', value: '1', tagType: 'green', sort: 1, isDefault: true, status: 1, remark: '正常可用状态' },
+      { id: 'i_2', dictId: 'n_sys_status', label: '停用', value: '0', tagType: 'red', sort: 2, isDefault: false, status: 1, remark: '已禁用或冻结' },
+
+      // 性别类型
+      { id: 'i_3', dictId: 'n_sys_sex', label: '男', value: 'M', tagType: 'blue', sort: 1, isDefault: false, status: 1, remark: '' },
+      { id: 'i_4', dictId: 'n_sys_sex', label: '女', value: 'F', tagType: 'orange', sort: 2, isDefault: false, status: 1, remark: '' },
+      { id: 'i_5', dictId: 'n_sys_sex', label: '未知', value: 'U', tagType: 'default', sort: 3, isDefault: true, status: 1, remark: '未填写性别时默认' },
+
+      // 通知类型
+      { id: 'i_6', dictId: 'n_sys_notice', label: '系统通知', value: 'notice', tagType: 'blue', sort: 1, isDefault: true, status: 1, remark: '常规业务提醒' },
+      { id: 'i_7', dictId: 'n_sys_notice', label: '公告', value: 'announcement', tagType: 'green', sort: 2, isDefault: false, status: 1, remark: '全员广播公告' },
+      { id: 'i_8', dictId: 'n_sys_notice', label: '预警', value: 'warning', tagType: 'red', sort: 3, isDefault: false, status: 1, remark: '系统异常或风控预警' },
+
+      // 订单状态 (默认选中展示)
+      { id: 'i_9', dictId: 'n_order_status', label: '待付款', value: 'PENDING_PAY', tagType: 'orange', sort: 1, isDefault: true, status: 1, remark: '订单已创建，等待买家支付' },
+      { id: 'i_10', dictId: 'n_order_status', label: '待发货', value: 'TO_SHIP', tagType: 'blue', sort: 2, isDefault: false, status: 1, remark: '已支付成功，待仓库拣货发出' },
+      { id: 'i_11', dictId: 'n_order_status', label: '已发货', value: 'SHIPPED', tagType: 'blue', sort: 3, isDefault: false, status: 1, remark: '物流揽收运输中' },
+      { id: 'i_12', dictId: 'n_order_status', label: '已完成', value: 'COMPLETED', tagType: 'green', sort: 4, isDefault: false, status: 1, remark: '买家确认收货，交易完结' },
+      { id: 'i_13', dictId: 'n_order_status', label: '已取消', value: 'CANCELLED', tagType: 'default', sort: 5, isDefault: false, status: 1, remark: '超时未支付或用户主动取消' },
+
+      // 支付方式
+      { id: 'i_14', dictId: 'n_pay_method', label: '微信支付', value: 'WECHAT_PAY', tagType: 'green', sort: 1, isDefault: true, status: 1, remark: '微信 JSAPI / App 支付' },
+      { id: 'i_15', dictId: 'n_pay_method', label: '支付宝', value: 'ALIPAY', tagType: 'blue', sort: 2, isDefault: false, status: 1, remark: '支付宝当面付 / 手机网站支付' },
+      { id: 'i_16', dictId: 'n_pay_method', label: '银行卡', value: 'BANK_CARD', tagType: 'orange', sort: 3, isDefault: false, status: 1, remark: '银联快捷支付 / 对公转账' },
+      { id: 'i_17', dictId: 'n_pay_method', label: '余额支付', value: 'BALANCE', tagType: 'default', sort: 4, isDefault: false, status: 0, remark: '账户预存余额抵扣（暂未开放）' },
+
+      // 退款原因
+      { id: 'i_18', dictId: 'n_refund_reason', label: '拍错/多拍', value: 'WRONG_ORDER', tagType: 'default', sort: 1, isDefault: false, status: 1, remark: '买家个人原因' },
+      { id: 'i_19', dictId: 'n_refund_reason', label: '商品质量问题', value: 'QUALITY_ISSUE', tagType: 'red', sort: 2, isDefault: false, status: 1, remark: '需上传破损或瑕疵凭证' },
+      { id: 'i_20', dictId: 'n_refund_reason', label: '物流太慢', value: 'SLOW_DELIVERY', tagType: 'orange', sort: 3, isDefault: false, status: 1, remark: '超出承诺时效' },
+      { id: 'i_21', dictId: 'n_refund_reason', label: '其他', value: 'OTHER', tagType: 'default', sort: 4, isDefault: true, status: 1, remark: '其他补充原因' },
+
+      // 客户等级
+      { id: 'i_22', dictId: 'n_crm_level', label: 'VIP客户', value: 'VIP', tagType: 'orange', sort: 1, isDefault: false, status: 1, remark: '年采购额 ≥ 50万，享专属客户经理' },
+      { id: 'i_23', dictId: 'n_crm_level', label: '重要客户', value: 'KEY', tagType: 'blue', sort: 2, isDefault: false, status: 1, remark: '持续复购的核心企业客户' },
+      { id: 'i_24', dictId: 'n_crm_level', label: '普通客户', value: 'NORMAL', tagType: 'green', sort: 3, isDefault: true, status: 1, remark: '标准注册成交客户' },
+      { id: 'i_25', dictId: 'n_crm_level', label: '潜在客户', value: 'LEAD', tagType: 'default', sort: 4, isDefault: false, status: 1, remark: '线索跟进中' },
+
+      // 行业分类
+      { id: 'i_26', dictId: 'n_industry_type', label: '互联网/IT', value: 'IT_INTERNET', tagType: 'blue', sort: 1, isDefault: true, status: 1, remark: '软件开发、云计算、人工智能等' },
+      { id: 'i_27', dictId: 'n_industry_type', label: '金融服务', value: 'FINANCE', tagType: 'orange', sort: 2, isDefault: false, status: 1, remark: '银行、证券、保险及金融科技' },
+      { id: 'i_28', dictId: 'n_industry_type', label: '智能制造', value: 'MANUFACTURING', tagType: 'green', sort: 3, isDefault: false, status: 1, remark: '工业互联网、高端装备制造' },
+      { id: 'i_29', dictId: 'n_industry_type', label: '医疗健康', value: 'HEALTHCARE', tagType: 'red', sort: 4, isDefault: false, status: 1, remark: '生物医药、数字医疗与大健康' },
+    ];
+
+    /**
+     * 3. 全局 UI 状态
+     */
+    const state = {
+      selectedNodeId: 'n_order_status', // 默认选中 3 级节点“订单状态”，直观展示层级与表格
+      expandedIds: new Set(['n_sys_base', 'n_biz_config', 'n_biz_order', 'n_biz_crm', 'n_region_ind']),
+      treeSearch: '',
+      itemSearch: '',
+      itemStatusFilter: 'all', // 'all' | '1' | '0'
+      nodeModalMode: 'create', // 'create' | 'edit'
+      itemModalMode: 'create', // 'create' | 'edit'
+      confirmCallback: null,
+    };
+
+    /**
+     * 4. 工具函数：Tag 样式映射、路径计算、ID 生成、剪贴板复制、Toast 提示
+     */
+    const TAG_STYLES = {
+      default: 'bg-slate-100 text-slate-700 border-slate-200',
+      blue: 'bg-blue-50 text-blue-700 border-blue-200',
+      green: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      orange: 'bg-amber-50 text-amber-700 border-amber-200',
+      red: 'bg-rose-50 text-rose-700 border-rose-200',
+    };
+
+    function renderTagBadge(label, tagType = 'default') {
+      const cls = TAG_STYLES[tagType] || TAG_STYLES.default;
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border ${cls}">${escapeHtml(label)}</span>`;
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function generateId(prefix) {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    }
+
+    // 获取某个节点的完整祖先路径数组 [root, ..., self]
+    function getNodePath(nodeId) {
+      const path = [];
+      let current = dictNodes.find(n => n.id === nodeId);
+      let guard = 0;
+      while (current && guard < 20) {
+        path.unshift(current);
+        current = current.parentId ? dictNodes.find(n => n.id === current.parentId) : null;
+        guard++;
+      }
+      return path;
+    }
+
+    // 获取某个节点的所有后代节点 ID（含自身）
+    function getDescendantIds(nodeId) {
+      const ids = [nodeId];
+      const children = dictNodes.filter(n => n.parentId === nodeId);
+      children.forEach(child => {
+        ids.push(...getDescendantIds(child.id));
+      });
+      return ids;
+    }
+
+    // 获取某个字典类型下的字典项数量
+    function getDictItemCount(dictId) {
+      return dictItems.filter(i => i.dictId === dictId).length;
+    }
+
+    // 兼容 iframe 环境的剪贴板复制
+    function copyToClipboard(text, label = '编码') {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        showToast(`已复制${label}：${text}`, 'success');
+      } catch (err) {
+        showToast('复制失败，请手动复制', 'error');
+      }
+    }
+
+    // 全局 Toast 提示
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const iconMap = {
+        success: `<svg class="w-4 h-4 text-emerald-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>`,
+        info: `<svg class="w-4 h-4 text-primary-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`,
+        error: `<svg class="w-4 h-4 text-rose-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>`,
+      };
+      toast.className = 'toast-animate pointer-events-auto flex items-center gap-2 px-4 py-2.5 bg-white text-slate-800 text-sm font-medium rounded-xl shadow-popover border border-slate-200/80';
+      toast.innerHTML = `${iconMap[type] || iconMap.info}<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        toast.style.transition = 'all 0.2s ease';
+        setTimeout(() => toast.remove(), 220);
+      }, 2400);
+    }
+
+    // 顶部“刷新缓存”交互
+    function handleRefreshCache() {
+      const icon = document.getElementById('refreshIcon');
+      icon.classList.add('rotate-180');
+      setTimeout(() => {
+        icon.classList.remove('rotate-180');
+        showToast('字典缓存已刷新，所有节点数据已同步至最新状态', 'success');
+      }, 360);
+    }
+
+    /**
+     * 5. 左侧树形结构渲染与交互
+     */
+    function handleTreeSearch(val) {
+      state.treeSearch = val.trim().toLowerCase();
+      const clearBtn = document.getElementById('clearTreeSearchBtn');
+      clearBtn.classList.toggle('hidden', !state.treeSearch);
+
+      // 若存在搜索关键字，自动展开所有匹配节点的祖先路径
+      if (state.treeSearch) {
+        dictNodes.forEach(node => {
+          const matched = node.name.toLowerCase().includes(state.treeSearch) ||
+                          node.code.toLowerCase().includes(state.treeSearch);
+          if (matched) {
+            const path = getNodePath(node.id);
+            path.forEach(p => {
+              if (p.id !== node.id) state.expandedIds.add(p.id);
+            });
+          }
+        });
+      }
+      renderTree();
+    }
+
+    function clearTreeSearch() {
+      const input = document.getElementById('treeSearchInput');
+      input.value = '';
+      handleTreeSearch('');
+      input.focus();
+    }
+
+    function expandAllNodes() {
+      dictNodes.forEach(n => {
+        if (dictNodes.some(child => child.parentId === n.id)) {
+          state.expandedIds.add(n.id);
+        }
+      });
+      renderTree();
+    }
+
+    function collapseAllNodes() {
+      state.expandedIds.clear();
+      renderTree();
+    }
+
+    function toggleNodeExpand(nodeId, event) {
+      if (event) event.stopPropagation();
+      if (state.expandedIds.has(nodeId)) {
+        state.expandedIds.delete(nodeId);
+      } else {
+        state.expandedIds.add(nodeId);
+      }
+      renderTree();
+    }
+
+    function selectNode(nodeId) {
+      state.selectedNodeId = nodeId;
+      state.itemSearch = '';
+      state.itemStatusFilter = 'all';
+      // 选中时确保其祖先都展开
+      const path = getNodePath(nodeId);
+      path.forEach(p => {
+        if (p.id !== nodeId) state.expandedIds.add(p.id);
+      });
+      renderAll();
+    }
+
+    // 过滤树：返回需要显示的节点 ID 集合
+    function getVisibleNodeIds() {
+      if (!state.treeSearch) return new Set(dictNodes.map(n => n.id));
+      const visible = new Set();
+      dictNodes.forEach(node => {
+        const matched = node.name.toLowerCase().includes(state.treeSearch) ||
+                        node.code.toLowerCase().includes(state.treeSearch);
+        if (matched) {
+          getNodePath(node.id).forEach(p => visible.add(p.id));
+        }
+      });
+      return visible;
+    }
+
+    function highlightMatch(text) {
+      const safe = escapeHtml(text);
+      if (!state.treeSearch) return safe;
+      const regex = new RegExp(`(${state.treeSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+      return safe.replace(regex, '<mark class="bg-amber-100 text-amber-900 rounded-xs px-0.5">$1</mark>');
+    }
+
+    function renderTree() {
+      const container = document.getElementById('treeContainer');
+      const countEl = document.getElementById('treeNodeCount');
+      const visibleIds = getVisibleNodeIds();
+
+      countEl.textContent = `共 ${dictNodes.length} 个节点`;
+
+      if (visibleIds.size === 0) {
+        container.innerHTML = `
+          <div class="py-10 text-center">
+            <svg class="w-10 h-10 text-slate-300 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <p class="text-xs text-slate-400">未找到匹配的字典类型或分类</p>
+          </div>
+        `;
+        return;
+      }
+
+      function buildBranch(parentId) {
+        const children = dictNodes.filter(n => n.parentId === parentId && visibleIds.has(n.id));
+        if (children.length === 0) return '';
+
+        return children.map(node => {
+          const subChildren = dictNodes.filter(n => n.parentId === node.id && visibleIds.has(n.id));
+          const hasChildren = subChildren.length > 0;
+          const isExpanded = state.expandedIds.has(node.id);
+          const isSelected = state.selectedNodeId === node.id;
+          const isCategory = node.type === 'category';
+          const itemCount = isCategory ? 0 : getDictItemCount(node.id);
+
+          // 展开/收起箭头
+          const arrowHtml = hasChildren
+            ? `<button onclick="toggleNodeExpand('${node.id}', event)" class="w-5 h-5 flex items-center justify-center rounded hover:bg-slate-200/70 text-slate-400 hover:text-slate-700 transition shrink-0">
+                 <svg class="w-3.5 h-3.5 transition-transform duration-150 ${isExpanded ? 'rotate-90' : ''}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                   <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                 </svg>
+               </button>`
+            : `<span class="w-5 h-5 shrink-0 inline-block"></span>`;
+
+          // 节点形态图标
+          const iconHtml = isCategory
+            ? `<svg class="w-4 h-4 shrink-0 ${isSelected ? 'text-amber-500' : 'text-amber-400'}" fill="currentColor" viewBox="0 0 20 20">
+                 <path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" />
+               </svg>`
+            : `<svg class="w-4 h-4 shrink-0 ${isSelected ? 'text-primary-600' : 'text-slate-400'}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                 <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+               </svg>`;
+
+          // 字典类型数量徽标
+          const badgeHtml = !isCategory
+            ? `<span class="group-hover:hidden ml-auto px-1.5 py-0.5 text-[11px] font-medium rounded-full shrink-0 ${isSelected ? 'bg-primary-100 text-primary-700' : 'bg-slate-100 text-slate-500'}">${itemCount}</span>`
+            : '';
+
+          // 悬停快捷操作图标（分类目录支持新增子级 + 编辑 + 删除；字典类型支持编辑 + 删除）
+          const actionsHtml = `
+            <div class="hidden group-hover:flex items-center gap-0.5 ml-auto shrink-0 bg-inherit pl-1">
+              ${isCategory ? `
+                <button onclick="openNodeModal('create', '${node.id}', event)" title="新增子级" class="p-1 rounded hover:bg-primary-100 text-slate-500 hover:text-primary-600 transition">
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+                </button>` : ''}
+              <button onclick="openNodeModal('edit', '${node.id}', event)" title="编辑节点" class="p-1 rounded hover:bg-slate-200/80 text-slate-500 hover:text-slate-800 transition">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+              </button>
+              <button onclick="confirmDeleteNode('${node.id}', event)" title="删除节点" class="p-1 rounded hover:bg-rose-100 text-slate-500 hover:text-rose-600 transition">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+              </button>
+            </div>
+          `;
+
+          const childrenHtml = hasChildren && isExpanded
+            ? `<div class="tree-children-container pl-5 mt-0.5 space-y-0.5">${buildBranch(node.id)}</div>`
+            : '';
+
+          return `
+            <div>
+              <div
+                onclick="selectNode('${node.id}')"
+                class="group flex items-center gap-1.5 px-2 py-1.5 rounded-lg cursor-pointer transition select-none ${
+                  isSelected
+                    ? 'bg-primary-50 text-primary-700 font-medium ring-1 ring-primary-200/70'
+                    : 'text-slate-700 hover:bg-slate-100/80'
+                }"
+              >
+                ${arrowHtml}
+                ${iconHtml}
+                <div class="min-w-0 flex-1 flex items-baseline gap-1.5 truncate">
+                  <span class="text-sm truncate">${highlightMatch(node.name)}</span>
+                  <span class="text-[11px] font-mono text-slate-400 truncate hidden xl:inline">${highlightMatch(node.code)}</span>
+                </div>
+                ${badgeHtml}
+                ${actionsHtml}
+              </div>
+              ${childrenHtml}
+            </div>
+          `;
+        }).join('');
+      }
+
+      container.innerHTML = buildBranch(null);
+    }
+
+    /**
+     * 6. 右侧面板渲染（面包屑 + 分类目录视图 / 字典类型视图）
+     */
+    function renderRightPanel() {
+      const breadcrumbEl = document.getElementById('breadcrumbContainer');
+      const badgeEl = document.getElementById('breadcrumbNodeBadge');
+      const mainEl = document.getElementById('rightMainContent');
+
+      const node = dictNodes.find(n => n.id === state.selectedNodeId);
+
+      // 空状态兜底
+      if (!node) {
+        breadcrumbEl.innerHTML = `<span class="text-slate-400">未选择节点</span>`;
+        badgeEl.innerHTML = '';
+        mainEl.innerHTML = `
+          <div class="bg-white rounded-xl border border-slate-200/80 shadow-card p-12 text-center">
+            <p class="text-slate-500 text-sm">请在左侧选择一个「分类目录」或「字典类型」进行管理</p>
+          </div>
+        `;
+        return;
+      }
+
+      // 渲染层级面包屑
+      const path = getNodePath(node.id);
+      breadcrumbEl.innerHTML = path.map((p, idx) => {
+        const isLast = idx === path.length - 1;
+        const sep = idx > 0
+          ? `<svg class="w-4 h-4 text-slate-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>`
+          : '';
+        if (isLast) {
+          return `${sep}<span class="font-semibold text-slate-900 px-1.5 py-0.5 rounded bg-slate-100/80">${escapeHtml(p.name)}</span>`;
+        }
+        return `${sep}<button onclick="selectNode('${p.id}')" class="text-slate-500 hover:text-primary-600 hover:bg-primary-50/60 px-1.5 py-0.5 rounded transition">${escapeHtml(p.name)}</button>`;
+      }).join('');
+
+      badgeEl.innerHTML = node.type === 'category'
+        ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200/80"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>分类目录</span>`
+        : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-primary-50 text-primary-700 border border-primary-200/80"><span class="w-1.5 h-1.5 rounded-full bg-primary-600"></span>字典类型</span>`;
+
+      if (node.type === 'category') {
+        renderCategoryView(node, mainEl);
+      } else {
+        renderDictView(node, mainEl);
+      }
+    }
+
+    // 视图 A：选中「分类目录」时的网格概览视图
+    function renderCategoryView(categoryNode, container) {
+      const children = dictNodes.filter(n => n.parentId === categoryNode.id);
+      const subCatCount = children.filter(n => n.type === 'category').length;
+      const subDictCount = children.filter(n => n.type === 'dict').length;
+
+      const cardsHtml = children.length === 0
+        ? `<div class="col-span-full bg-white rounded-xl border border-dashed border-slate-300 p-12 text-center">
+             <div class="w-12 h-12 rounded-full bg-slate-50 text-slate-400 flex items-center justify-center mx-auto mb-3">
+               <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
+             </div>
+             <p class="text-sm font-medium text-slate-700">当前分类目录下暂无子节点</p>
+             <p class="text-xs text-slate-400 mt-1">您可以点击下方按钮在此分类下新建子分类或字典类型</p>
+             <button onclick="openNodeModal('create', '${categoryNode.id}')" class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition shadow-xs">
+               <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+               <span>在此分类下新建子类型</span>
+             </button>
+           </div>`
+        : children.map(child => {
+            const isCat = child.type === 'category';
+            const childCount = isCat
+              ? dictNodes.filter(n => n.parentId === child.id).length
+              : getDictItemCount(child.id);
+
+            return `
+              <div
+                onclick="selectNode('${child.id}')"
+                class="group bg-white rounded-xl border border-slate-200/80 shadow-card p-4 hover:border-primary-300 hover:shadow-md cursor-pointer transition flex flex-col justify-between gap-3"
+              >
+                <div>
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${isCat ? 'bg-amber-50 text-amber-500' : 'bg-primary-50 text-primary-600'}">
+                        ${isCat
+                          ? `<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" /></svg>`
+                          : `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" /></svg>`
+                        }
+                      </div>
+                      <div class="min-w-0">
+                        <h4 class="text-sm font-semibold text-slate-900 group-hover:text-primary-600 transition truncate">${escapeHtml(child.name)}</h4>
+                        <p class="text-xs font-mono text-slate-400 truncate">${escapeHtml(child.code)}</p>
+                      </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-medium shrink-0 ${isCat ? 'bg-amber-50 text-amber-700' : 'bg-primary-50 text-primary-700'}">
+                      ${isCat ? '子分类' : '字典类型'}
+                    </span>
+                  </div>
+                  <p class="mt-2.5 text-xs text-slate-500 line-clamp-2 min-h-[2rem]">${escapeHtml(child.remark || '暂无描述备注')}</p>
+                </div>
+
+                <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <span class="text-slate-500">
+                    ${isCat ? `包含 <strong class="text-slate-700">${childCount}</strong> 个子节点` : `包含 <strong class="text-slate-700">${childCount}</strong> 个字典项`}
+                  </span>
+                  <span class="text-primary-600 font-medium inline-flex items-center gap-0.5 group-hover:translate-x-0.5 transition">
+                    进入查看
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+                  </span>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      container.innerHTML = `
+        <!-- 分类摘要卡片 -->
+        <div class="bg-white rounded-xl border border-slate-200/80 shadow-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1.5 min-w-0">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h2 class="text-lg font-semibold text-slate-900">${escapeHtml(categoryNode.name)}</h2>
+              <button
+                onclick="copyToClipboard('${escapeHtml(categoryNode.code)}', '分类编码')"
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-mono bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition"
+                title="点击复制编码"
+              >
+                <span>${escapeHtml(categoryNode.code)}</span>
+                <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+              </button>
+            </div>
+            <p class="text-sm text-slate-500">${escapeHtml(categoryNode.remark || '暂无分类描述信息')}</p>
+            <div class="flex items-center gap-4 pt-1 text-xs text-slate-500">
+              <span>下属子分类：<strong class="text-slate-800">${subCatCount}</strong></span>
+              <span>下属字典类型：<strong class="text-slate-800">${subDictCount}</strong></span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="openNodeModal('edit', '${categoryNode.id}')" class="px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition">
+              编辑分类
+            </button>
+            <button onclick="openNodeModal('create', '${categoryNode.id}')" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition shadow-xs">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+              <span>在此分类下新建子类型</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 子节点网格卡片 -->
+        <div>
+          <div class="flex items-center justify-between mb-3 px-0.5">
+            <h3 class="text-sm font-semibold text-slate-700">下属节点列表 (${children.length})</h3>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            ${cardsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    // 视图 B：选中「字典类型」时的信息概览 + 字典项表格视图
+    function renderDictView(dictNode, container) {
+      const allItems = dictItems
+        .filter(i => i.dictId === dictNode.id)
+        .sort((a, b) => a.sort - b.sort);
+
+      const filteredItems = allItems.filter(item => {
+        const matchSearch = !state.itemSearch ||
+          item.label.toLowerCase().includes(state.itemSearch) ||
+          item.value.toLowerCase().includes(state.itemSearch);
+        const matchStatus = state.itemStatusFilter === 'all' || String(item.status) === state.itemStatusFilter;
+        return matchSearch && matchStatus;
+      });
+
+      const rowsHtml = filteredItems.length === 0
+        ? `<tr>
+             <td colspan="7" class="py-12 text-center text-sm text-slate-400">
+               ${allItems.length === 0 ? '该字典类型下暂无字典项，点击右上角「新增字典项」开始配置' : '未找到符合筛选条件的字典项'}
+             </td>
+           </tr>`
+        : filteredItems.map(item => `
+            <tr class="hover:bg-slate-50/80 transition group">
+              <td class="px-4 py-3 text-sm text-slate-500 font-mono w-16">${item.sort}</td>
+              <td class="px-4 py-3 text-sm">
+                ${renderTagBadge(item.label, item.tagType)}
+              </td>
+              <td class="px-4 py-3 text-sm">
+                <div class="inline-flex items-center gap-1.5">
+                  <code class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-xs">${escapeHtml(item.value)}</code>
+                  <button onclick="copyToClipboard('${escapeHtml(item.value)}', '字典键值')" title="复制键值" class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-primary-600 transition p-0.5">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                  </button>
+                </div>
+              </td>
+              <td class="px-4 py-3 text-sm">
+                ${item.isDefault
+                  ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary-50 text-primary-700 border border-primary-100">默认</span>`
+                  : `<span class="text-slate-300 text-xs">-</span>`
+                }
+              </td>
+              <td class="px-4 py-3 text-sm">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked="${item.status === 1}"
+                  onclick="toggleItemStatus('${item.id}')"
+                  class="switch-track relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500/30 ${item.status === 1 ? 'bg-primary-600' : 'bg-slate-200'}"
+                  title="点击切换启用/停用状态"
+                >
+                  <span class="switch-thumb pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-xs ${item.status === 1 ? 'translate-x-4' : 'translate-x-0'}"></span>
+                </button>
+              </td>
+              <td class="px-4 py-3 text-xs text-slate-500 max-w-[220px] truncate" title="${escapeHtml(item.remark)}">
+                ${escapeHtml(item.remark || '-')}
+              </td>
+              <td class="px-4 py-3 text-sm text-right whitespace-nowrap">
+                <button onclick="openItemModal('edit', '${item.id}')" class="text-primary-600 hover:text-primary-700 font-medium text-xs px-2 py-1 rounded hover:bg-primary-50 transition">编辑</button>
+                <button onclick="confirmDeleteItem('${item.id}')" class="text-rose-600 hover:text-rose-700 font-medium text-xs px-2 py-1 rounded hover:bg-rose-50 transition ml-1">删除</button>
+              </td>
+            </tr>
+          `).join('');
+
+      container.innerHTML = `
+        <!-- 字典类型信息概览条 -->
+        <div class="bg-white rounded-xl border border-slate-200/80 shadow-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1.5 min-w-0">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h2 class="text-lg font-semibold text-slate-900">${escapeHtml(dictNode.name)}</h2>
+              <button
+                onclick="copyToClipboard('${escapeHtml(dictNode.code)}', '字典编码')"
+                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-mono bg-slate-100 text-slate-700 hover:bg-primary-50 hover:text-primary-700 border border-slate-200/70 transition"
+                title="一键复制字典编码"
+              >
+                <span>${escapeHtml(dictNode.code)}</span>
+                <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+              </button>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 正常启用
+              </span>
+            </div>
+            <p class="text-sm text-slate-500">${escapeHtml(dictNode.remark || '暂无描述备注')}</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="openNodeModal('edit', '${dictNode.id}')" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition">
+              编辑类型信息
+            </button>
+          </div>
+        </div>
+
+        <!-- 字典项表格卡片 -->
+        <div class="bg-white rounded-xl border border-slate-200/80 shadow-card flex flex-col overflow-hidden">
+          <!-- 操作工具栏 -->
+          <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <!-- 搜索字典项 -->
+              <div class="relative w-full sm:w-60">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input
+                  type="text"
+                  value="${escapeHtml(state.itemSearch)}"
+                  oninput="handleItemSearch(this.value)"
+                  placeholder="搜索字典标签或键值..."
+                  class="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition"
+                />
+              </div>
+
+              <!-- 状态筛选 -->
+              <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                <button onclick="setItemStatusFilter('all')" class="px-2.5 py-1 rounded-md font-medium transition ${state.itemStatusFilter === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-700'}">全部</button>
+                <button onclick="setItemStatusFilter('1')" class="px-2.5 py-1 rounded-md font-medium transition ${state.itemStatusFilter === '1' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-700'}">启用</button>
+                <button onclick="setItemStatusFilter('0')" class="px-2.5 py-1 rounded-md font-medium transition ${state.itemStatusFilter === '0' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-700'}">停用</button>
+              </div>
+            </div>
+
+            <!-- 新增字典项按钮 -->
+            <button
+              onclick="openItemModal('create')"
+              class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition shadow-xs shrink-0"
+            >
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+              <span>新增字典项</span>
+            </button>
+          </div>
+
+          <!-- 响应式表格容器 -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50/80 border-b border-slate-200/70 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <th class="px-4 py-3 w-16">排序</th>
+                  <th class="px-4 py-3">字典标签</th>
+                  <th class="px-4 py-3">字典键值 (Code)</th>
+                  <th class="px-4 py-3">是否默认</th>
+                  <th class="px-4 py-3">状态</th>
+                  <th class="px-4 py-3">备注</th>
+                  <th class="px-4 py-3 text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${rowsHtml}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 表格底部统计 -->
+          <div class="px-4 py-3 border-t border-slate-100 bg-slate-50/40 flex items-center justify-between text-xs text-slate-500">
+            <span>共 <strong class="text-slate-700">${allItems.length}</strong> 条字典项${filteredItems.length !== allItems.length ? `（当前筛选显示 ${filteredItems.length} 条）` : ''}</span>
+            <span class="text-slate-400">支持点击状态开关实时启停</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleItemSearch(val) {
+      state.itemSearch = val.trim().toLowerCase();
+      renderRightPanel();
+      // 保持搜索框聚焦与光标在末尾
+      const input = document.querySelector('#rightMainContent input[type="text"]');
+      if (input) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+    }
+
+    function setItemStatusFilter(status) {
+      state.itemStatusFilter = status;
+      renderRightPanel();
+    }
+
+    function toggleItemStatus(itemId) {
+      const item = dictItems.find(i => i.id === itemId);
+      if (!item) return;
+      item.status = item.status === 1 ? 0 : 1;
+      renderRightPanel();
+      showToast(`字典项「${item.label}」已${item.status === 1 ? '启用' : '停用'}`, 'success');
+    }
+
+    /**
+     * 7. 弹窗交互：新增 / 编辑字典类型节点
+     */
+    function buildParentSelectOptions(excludeIds = new Set()) {
+      const options = [`<option value="">顶级节点（无上级）</option>`];
+      function traverse(parentId, depth) {
+        const categories = dictNodes.filter(n => n.parentId === parentId && n.type === 'category' && !excludeIds.has(n.id));
+        categories.forEach(cat => {
+          const indent = '\u00A0\u00A0'.repeat(depth * 2) + (depth > 0 ? '└─ ' : '');
+          options.push(`<option value="${cat.id}">${indent}${escapeHtml(cat.name)} (${escapeHtml(cat.code)})</option>`);
+          traverse(cat.id, depth + 1);
+        });
+      }
+      traverse(null, 0);
+      return options.join('');
+    }
+
+    function openNodeModal(mode, targetId = null, event = null) {
+      if (event) event.stopPropagation();
+      state.nodeModalMode = mode;
+
+      const modal = document.getElementById('nodeModal');
+      const titleEl = document.getElementById('nodeModalTitle');
+      const idInput = document.getElementById('nodeFormId');
+      const parentSelect = document.getElementById('nodeFormParentId');
+      const nameInput = document.getElementById('nodeFormName');
+      const codeInput = document.getElementById('nodeFormCode');
+      const remarkInput = document.getElementById('nodeFormRemark');
+      const typeRadios = document.querySelectorAll('input[name="nodeType"]');
+
+      if (mode === 'create') {
+        titleEl.textContent = '新增字典类型节点';
+        idInput.value = '';
+        parentSelect.innerHTML = buildParentSelectOptions();
+        parentSelect.value = targetId || '';
+        nameInput.value = '';
+        codeInput.value = '';
+        remarkInput.value = '';
+        typeRadios.forEach(r => { r.checked = (r.value === 'dict'); r.disabled = false; });
+      } else {
+        const node = dictNodes.find(n => n.id === targetId);
+        if (!node) return;
+        titleEl.textContent = `编辑节点 - ${node.name}`;
+        idInput.value = node.id;
+        // 编辑时排除自身及后代，防止循环引用
+        const excludeSet = new Set(getDescendantIds(node.id));
+        parentSelect.innerHTML = buildParentSelectOptions(excludeSet);
+        parentSelect.value = node.parentId || '';
+        nameInput.value = node.name;
+        codeInput.value = node.code;
+        remarkInput.value = node.remark || '';
+        typeRadios.forEach(r => { r.checked = (r.value === node.type); });
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => nameInput.focus(), 50);
+    }
+
+    function closeNodeModal() {
+      const modal = document.getElementById('nodeModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function submitNodeForm(event) {
+      event.preventDefault();
+      const id = document.getElementById('nodeFormId').value;
+      const parentId = document.getElementById('nodeFormParentId').value || null;
+      const type = document.querySelector('input[name="nodeType"]:checked').value;
+      const name = document.getElementById('nodeFormName').value.trim();
+      const code = document.getElementById('nodeFormCode').value.trim();
+      const remark = document.getElementById('nodeFormRemark').value.trim();
+
+      if (!name || !code) return;
+
+      // 校验编码唯一性
+      const duplicate = dictNodes.find(n => n.code === code && n.id !== id);
+      if (duplicate) {
+        showToast(`编码「${code}」已存在，请更换`, 'error');
+        return;
+      }
+
+      if (state.nodeModalMode === 'create') {
+        const newNode = {
+          id: generateId('n'),
+          parentId,
+          type,
+          name,
+          code,
+          status: 1,
+          remark,
+        };
+        dictNodes.push(newNode);
+        if (parentId) state.expandedIds.add(parentId);
+        state.selectedNodeId = newNode.id;
+        showToast(`已成功创建${type === 'category' ? '分类目录' : '字典类型'}「${name}」`, 'success');
+      } else {
+        const node = dictNodes.find(n => n.id === id);
+        if (node) {
+          node.parentId = parentId;
+          node.type = type;
+          node.name = name;
+          node.code = code;
+          node.remark = remark;
+          if (parentId) state.expandedIds.add(parentId);
+          showToast(`已更新节点「${name}」`, 'success');
+        }
+      }
+
+      closeNodeModal();
+      renderAll();
+    }
+
+    /**
+     * 8. 弹窗交互：新增 / 编辑字典项
+     */
+    function updateItemTagPreview() {
+      const label = document.getElementById('itemFormLabel').value.trim() || '示例标签';
+      const checkedRadio = document.querySelector('input[name="itemTagType"]:checked');
+      const tagType = checkedRadio ? checkedRadio.value : 'default';
+      document.getElementById('itemTagPreview').innerHTML = renderTagBadge(label, tagType);
+    }
+
+    function openItemModal(mode, itemId = null) {
+      state.itemModalMode = mode;
+      const modal = document.getElementById('itemModal');
+      const titleEl = document.getElementById('itemModalTitle');
+      const pathEl = document.getElementById('itemFormPath');
+      const idInput = document.getElementById('itemFormId');
+      const labelInput = document.getElementById('itemFormLabel');
+      const valueInput = document.getElementById('itemFormValue');
+      const sortInput = document.getElementById('itemFormSort');
+      const isDefaultInput = document.getElementById('itemFormIsDefault');
+      const statusSelect = document.getElementById('itemFormStatus');
+      const remarkInput = document.getElementById('itemFormRemark');
+      const tagRadios = document.querySelectorAll('input[name="itemTagType"]');
+
+      const pathStr = getNodePath(state.selectedNodeId).map(n => n.name).join(' / ');
+      pathEl.textContent = pathStr;
+
+      if (mode === 'create') {
+        titleEl.textContent = '新增字典项';
+        idInput.value = '';
+        labelInput.value = '';
+        valueInput.value = '';
+        const currentCount = getDictItemCount(state.selectedNodeId);
+        sortInput.value = currentCount + 1;
+        isDefaultInput.checked = false;
+        statusSelect.value = '1';
+        remarkInput.value = '';
+        tagRadios.forEach(r => { r.checked = (r.value === 'blue'); });
+      } else {
+        const item = dictItems.find(i => i.id === itemId);
+        if (!item) return;
+        titleEl.textContent = `编辑字典项 - ${item.label}`;
+        idInput.value = item.id;
+        labelInput.value = item.label;
+        valueInput.value = item.value;
+        sortInput.value = item.sort;
+        isDefaultInput.checked = item.isDefault;
+        statusSelect.value = String(item.status);
+        remarkInput.value = item.remark || '';
+        tagRadios.forEach(r => { r.checked = (r.value === item.tagType); });
+      }
+
+      updateItemTagPreview();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => labelInput.focus(), 50);
+    }
+
+    function closeItemModal() {
+      const modal = document.getElementById('itemModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function submitItemForm(event) {
+      event.preventDefault();
+      const id = document.getElementById('itemFormId').value;
+      const label = document.getElementById('itemFormLabel').value.trim();
+      const value = document.getElementById('itemFormValue').value.trim();
+      const tagType = document.querySelector('input[name="itemTagType"]:checked').value;
+      const sort = parseInt(document.getElementById('itemFormSort').value, 10) || 0;
+      const isDefault = document.getElementById('itemFormIsDefault').checked;
+      const status = parseInt(document.getElementById('itemFormStatus').value, 10);
+      const remark = document.getElementById('itemFormRemark').value.trim();
+
+      if (!label || !value) return;
+
+      // 若设为默认项，取消同字典类型下其他项的默认标记
+      if (isDefault) {
+        dictItems.forEach(i => {
+          if (i.dictId === state.selectedNodeId && i.id !== id) {
+            i.isDefault = false;
+          }
+        });
+      }
+
+      if (state.itemModalMode === 'create') {
+        dictItems.push({
+          id: generateId('i'),
+          dictId: state.selectedNodeId,
+          label,
+          value,
+          tagType,
+          sort,
+          isDefault,
+          status,
+          remark,
+        });
+        showToast(`已新增字典项「${label}」`, 'success');
+      } else {
+        const item = dictItems.find(i => i.id === id);
+        if (item) {
+          item.label = label;
+          item.value = value;
+          item.tagType = tagType;
+          item.sort = sort;
+          item.isDefault = isDefault;
+          item.status = status;
+          item.remark = remark;
+          showToast(`已更新字典项「${label}」`, 'success');
+        }
+      }
+
+      closeItemModal();
+      renderAll();
+    }
+
+    /**
+     * 9. 删除二次确认弹窗
+     */
+    function openConfirmModal(title, desc, onConfirm) {
+      document.getElementById('confirmModalTitle').textContent = title;
+      document.getElementById('confirmModalDesc').textContent = desc;
+      state.confirmCallback = onConfirm;
+      const okBtn = document.getElementById('confirmModalOkBtn');
+      okBtn.onclick = () => {
+        if (state.confirmCallback) state.confirmCallback();
+        closeConfirmModal();
+      };
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      state.confirmCallback = null;
+    }
+
+    function confirmDeleteNode(nodeId, event) {
+      if (event) event.stopPropagation();
+      const node = dictNodes.find(n => n.id === nodeId);
+      if (!node) return;
+
+      const descendantIds = getDescendantIds(nodeId);
+      const hasSub = descendantIds.length > 1;
+      const desc = hasSub
+        ? `删除「${node.name}」将同时移除其下属的 ${descendantIds.length - 1} 个子节点及关联的所有字典项，此操作不可恢复。`
+        : `确定要删除${node.type === 'category' ? '分类目录' : '字典类型'}「${node.name}」吗？其下关联的字典项也将一并移除。`;
+
+      openConfirmModal('确认删除节点', desc, () => {
+        const idSet = new Set(descendantIds);
+        dictNodes = dictNodes.filter(n => !idSet.has(n.id));
+        dictItems = dictItems.filter(i => !idSet.has(i.dictId));
+
+        if (idSet.has(state.selectedNodeId)) {
+          state.selectedNodeId = dictNodes.length > 0 ? dictNodes[0].id : null;
+        }
+        renderAll();
+        showToast(`已删除「${node.name}」`, 'success');
+      });
+    }
+
+    function confirmDeleteItem(itemId) {
+      const item = dictItems.find(i => i.id === itemId);
+      if (!item) return;
+
+      openConfirmModal(
+        '确认删除字典项',
+        `确定要删除字典项「${item.label} (${item.value})」吗？`,
+        () => {
+          dictItems = dictItems.filter(i => i.id !== itemId);
+          renderAll();
+          showToast(`已删除字典项「${item.label}」`, 'success');
+        }
+      );
+    }
+
+    /**
+     * 10. 全局渲染入口与键盘快捷键（ESC 关闭弹窗）
+     */
+    function renderAll() {
+      renderTree();
+      renderRightPanel();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeNodeModal();
+        closeItemModal();
+        closeConfirmModal();
+      }
+    });
+
+    // 初始化渲染
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>

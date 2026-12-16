@@ -19,7 +19,13 @@ const { api } = routerHandler({
       'admin',
     );
     return {
-      list: await searchLibrarySubjects(body.subjectType, body.search),
+      ...(await searchLibrarySubjects(
+        body.libraryId,
+        body.subjectType,
+        body.search,
+        body.limit,
+        body.withCount,
+      )),
     };
   },
 });
