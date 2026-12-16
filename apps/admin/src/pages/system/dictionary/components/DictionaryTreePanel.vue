@@ -1,48 +1,61 @@
 <template>
-  <aside class="flex min-w-0 flex-col bg-gray-50/70 lg:border-r">
-    <div class="border-b border-gray-200 bg-white px-4 py-3">
-      <div class="flex items-center justify-between gap-2">
-        <strong>字典分类</strong>
-        <el-button
-          v-if="canRefresh"
-          link
-          type="primary"
-          size="small"
-          :loading="refreshing"
-          @click="emit('refresh')"
-        >
-          <lucide-refresh-cw v-if="!refreshing" class="mr-1 size-3.5" />
-          刷新缓存
+  <aside
+    class="flex min-h-[560px] min-w-0 flex-col overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm"
+  >
+    <div
+      class="flex items-center justify-between gap-2 border-b border-gray-100 px-4 py-3"
+    >
+      <strong class="truncate text-sm font-semibold text-gray-900">
+        字典类型层级
+      </strong>
+      <div v-if="canEdit" class="flex shrink-0 items-center gap-1">
+        <el-button size="small" @click="emit('createCategory')">
+          新增分类
+        </el-button>
+        <el-button type="primary" size="small" @click="emit('createDictionary')">
+          <lucide-plus class="mr-0.5 size-3.5" />
+          新增字典
         </el-button>
       </div>
     </div>
 
-    <div class="border-b border-gray-100 px-3 py-3">
+    <div class="px-3 py-3">
       <el-input
         :model-value="keyword"
         class="w-full"
         clearable
-        placeholder="搜索分类、类型名称或编码"
+        placeholder="搜索分类、类型名称或编码..."
         :prefix-icon="LucideSearch"
         @update:model-value="handleKeywordUpdate"
       />
     </div>
 
     <div
-      class="flex items-center justify-between border-b border-gray-100 bg-white px-4 py-2"
+      class="flex items-center justify-between px-4 pb-2 text-xs text-gray-500"
     >
       <div class="flex items-center gap-1">
-        <el-button link size="small" @click="expandAll">全部展开</el-button>
-        <el-button link size="small" @click="collapseAll">全部折叠</el-button>
+        <button
+          type="button"
+          class="transition hover:text-primary"
+          @click="expandAll"
+        >
+          全部展开
+        </button>
+        <span class="text-gray-300">|</span>
+        <button
+          type="button"
+          class="transition hover:text-primary"
+          @click="collapseAll"
+        >
+          全部折叠
+        </button>
       </div>
-      <span class="text-xs text-gray-500">
-        分类 {{ categories.length }} · 字典 {{ total }}
-      </span>
+      <span>共 {{ nodeCount }} 个节点</span>
     </div>
 
     <nav
       v-if="treeNodes.length"
-      class="min-h-0 flex-1 overflow-y-auto p-2"
+      class="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
       aria-label="字典层级树"
     >
       <div
@@ -56,7 +69,7 @@
             'is-active': isActiveNode(node),
             'is-category': node.type === 'category',
           }"
-          :style="{ paddingLeft: `${6 + node.depth * 16}px` }"
+          :style="{ paddingLeft: `${4 + node.depth * 16}px` }"
         >
           <button
             v-if="node.type === 'category'"
@@ -80,25 +93,31 @@
           >
             <component
               :is="
-                node.type === 'category' ? LucideFolderClosed : LucideBookOpenText
+                node.type === 'category'
+                  ? LucideFolderClosed
+                  : LucideBookOpenText
               "
               class="size-4 shrink-0"
-              :class="node.type === 'category' ? 'text-warning' : 'text-primary'"
+              :class="
+                node.type === 'category' ? 'text-warning' : 'text-primary'
+              "
             />
-            <span class="min-w-0 flex-1 text-left">
-              <span class="block truncate text-sm">{{ node.name }}</span>
+            <span
+              class="flex min-w-0 flex-1 items-baseline gap-1.5 overflow-hidden text-left"
+            >
+              <span class="truncate text-sm">{{ node.name }}</span>
               <span
                 v-if="node.code"
-                class="mt-0.5 block truncate font-mono text-xs text-gray-400"
+                class="truncate font-mono text-[11px] text-gray-400"
               >
                 {{ node.code }}
               </span>
             </span>
             <span
-              v-if="node.type === 'category'"
+              v-if="node.type === 'dictionary' && node.dictionary"
               class="dictionary-node-count"
             >
-              {{ node.children }}
+              {{ node.dictionary.itemCount }}
             </span>
           </button>
           <span class="dictionary-node-actions">
@@ -127,7 +146,9 @@
               <lucide-pencil class="size-3.5" />
             </el-button>
             <el-button
-              v-if="canDelete && node.type === 'dictionary' && node.dictionary"
+              v-if="
+                canDelete && node.type === 'dictionary' && node.dictionary
+              "
               link
               type="danger"
               aria-label="删除字典"
@@ -156,14 +177,34 @@
       <el-empty :description="treeEmptyText" :image-size="72" />
     </div>
 
-    <div
-      class="hidden items-center justify-between border-t border-gray-100 bg-white px-4 py-2 text-xs text-gray-500 lg:flex"
-    >
-      <span>点击分类切换，悬停操作</span>
-      <span>黄色为分类，蓝色为类型</span>
-    </div>
-
     <slot name="pagination" />
+
+    <div
+      class="mt-auto flex items-center justify-between gap-2 border-t border-gray-100 px-4 py-2.5 text-xs text-gray-500"
+    >
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="dictionary-legend-dot is-category" aria-hidden="true" />
+          分类目录
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="dictionary-legend-dot" aria-hidden="true" />
+          字典类型
+        </span>
+      </div>
+      <el-button
+        v-if="canRefresh"
+        link
+        type="primary"
+        size="small"
+        :loading="refreshing"
+        @click="emit('refresh')"
+      >
+        <lucide-refresh-cw v-if="!refreshing" class="mr-1 size-3.5" />
+        刷新缓存
+      </el-button>
+      <span v-else>悬停节点可操作</span>
+    </div>
   </aside>
 </template>
 
@@ -196,16 +237,14 @@ const props = defineProps<{
   canRefresh: boolean;
   refreshing: boolean;
   keyword: string;
-  /** 服务端按当前搜索与分类条件返回的字典总数。 */
-  total: number;
 }>();
 
 const emit = defineEmits<{
   'update:keyword': [value: string];
   selectCategory: [categoryId: string];
   selectDictionary: [dictionaryId: string];
-  createCategory: [parentId: string];
-  createDictionary: [categoryId: string];
+  createCategory: [parentId?: string];
+  createDictionary: [categoryId?: string];
   editNode: [node: DictionaryTreeNode];
   removeCategory: [id: string, name: string];
   removeDictionary: [dictionary: DictionaryInfo];
@@ -227,6 +266,10 @@ watch(
 
 const categoryGroups = computed(() =>
   groupCategoriesByParent(props.categories),
+);
+
+const nodeCount = computed(
+  () => props.visibleCategoryIds.size + props.dictionaries.length,
 );
 
 const treeNodes = computed<DictionaryTreeNode[]>(() => {
@@ -369,11 +412,11 @@ function removeDictionaryNode(node: DictionaryTreeNode) {
   position: relative;
   display: flex;
   width: 100%;
-  min-height: 44px;
+  min-height: 36px;
   align-items: center;
   gap: 2px;
-  border-radius: 10px;
-  padding-right: 6px;
+  border-radius: 8px;
+  padding-right: 4px;
   color: var(--color-gray-600);
   font-size: 14px;
   transition:
@@ -388,9 +431,8 @@ function removeDictionaryNode(node: DictionaryTreeNode) {
 
 .dictionary-node.is-active {
   background: var(--color-primary-white);
-  color: var(--color-gray-900);
+  color: var(--color-primary);
   font-weight: 500;
-  box-shadow: inset 3px 0 0 var(--color-primary);
 }
 
 .dictionary-node.is-category.is-active {
@@ -418,7 +460,7 @@ button.dictionary-node-chevron:hover {
   min-width: 0;
   flex: 1;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 6px 0;
   color: inherit;
   font-size: inherit;
@@ -439,8 +481,13 @@ button.dictionary-node-chevron:focus-visible {
   border-radius: 999px;
   background: var(--color-gray-100);
   padding: 1px 6px;
-  color: var(--color-gray-600);
+  color: var(--color-gray-500);
   font-size: 11px;
+}
+
+.dictionary-node.is-active .dictionary-node-count {
+  background: color-mix(in srgb, var(--color-primary) 12%, white);
+  color: var(--color-primary);
 }
 
 .dictionary-node-actions {
@@ -453,5 +500,18 @@ button.dictionary-node-chevron:focus-visible {
 .dictionary-node:hover .dictionary-node-actions,
 .dictionary-node:focus-within .dictionary-node-actions {
   display: inline-flex;
+}
+
+.dictionary-legend-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-primary);
+}
+
+.dictionary-legend-dot.is-category {
+  border-radius: 2px;
+  background: var(--color-warning);
 }
 </style>

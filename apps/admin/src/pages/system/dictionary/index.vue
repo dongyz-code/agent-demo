@@ -1,8 +1,6 @@
 <template>
-  <section class="flex min-h-full flex-col gap-3">
-    <div
-      class="dictionary-workbench grid min-h-[560px] flex-1 overflow-hidden rounded bg-white shadow lg:grid-cols-[300px_minmax(0,1fr)]"
-    >
+  <section class="flex min-h-full flex-col">
+    <div class="grid min-h-[560px] flex-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
       <dictionary-tree-panel
         v-model:keyword="treeKeyword"
         :categories="categories"
@@ -14,7 +12,6 @@
         :can-delete="canDelete"
         :can-refresh="canRefreshCache"
         :refreshing="refreshing"
-        :total="dictionaryTotal"
         @select-category="selectCategory"
         @select-dictionary="selectDictionary"
         @create-category="createCategoryUnder"
@@ -26,46 +23,67 @@
       >
         <template #pagination>
           <page-component
-            v-if="dictionaryTotal > 0"
+            v-if="hasMultiplePages"
             class="dictionary-pagination shrink-0 border-t border-gray-100 bg-white px-2"
             @update:model-value="loadDictionaries()"
           />
         </template>
       </dictionary-tree-panel>
 
-      <main class="min-w-0 border-t border-gray-100 lg:border-t-0">
+      <main class="flex min-w-0 flex-col gap-4">
         <nav
-          v-if="selectedDictionary || categoryFilter !== 'all'"
-          class="border-b border-gray-100 px-5 py-3 md:px-6"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm"
           aria-label="字典层级路径"
         >
-          <ol class="flex flex-wrap items-center gap-1 text-sm text-gray-600">
-            <li>
-              <button
-                type="button"
-                class="text-primary"
-                @click="selectCategory('all')"
+          <ol class="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
+            <template
+              v-for="(item, index) in breadcrumbItems"
+              :key="`${item.id ?? item.name}-${index}`"
+            >
+              <li
+                v-if="index > 0"
+                aria-hidden="true"
+                class="text-gray-300"
               >
-                字典管理
-              </button>
-            </li>
-            <li aria-hidden="true" class="text-gray-300">/</li>
-            <li>
-              <span>
-                {{
-                  selectedDictionary
-                    ? selectedDictionary.categoryName || '未分类'
-                    : selectedCategoryName
-                }}
-              </span>
-            </li>
-            <template v-if="selectedDictionary">
-              <li aria-hidden="true" class="text-gray-300">/</li>
-              <li class="font-medium text-gray-900">
-                {{ selectedDictionary.name }}
+                <lucide-chevron-right class="size-4" />
+              </li>
+              <li class="min-w-0">
+                <button
+                  v-if="item.id && index < breadcrumbItems.length - 1"
+                  type="button"
+                  class="truncate rounded px-1 py-0.5 text-gray-500 transition hover:bg-gray-50 hover:text-primary"
+                  @click="selectCategory(item.id)"
+                >
+                  {{ item.name }}
+                </button>
+                <span
+                  v-else
+                  class="truncate rounded px-1 py-0.5"
+                  :class="
+                    index === breadcrumbItems.length - 1
+                      ? 'bg-gray-100 font-medium text-gray-900'
+                      : 'text-gray-500'
+                  "
+                >
+                  {{ item.name }}
+                </span>
               </li>
             </template>
           </ol>
+          <span
+            v-if="selectedDictionary"
+            class="dictionary-breadcrumb-badge is-dictionary"
+          >
+            <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
+            字典类型
+          </span>
+          <span
+            v-else-if="categoryFilter !== 'all'"
+            class="dictionary-breadcrumb-badge is-category"
+          >
+            <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
+            分类目录
+          </span>
         </nav>
 
         <dictionary-overview-panel
@@ -119,12 +137,16 @@ import DictionaryNodeDialog from './components/DictionaryNodeDialog.vue';
 import DictionaryOverviewPanel from './components/DictionaryOverviewPanel.vue';
 import DictionaryTreePanel from './components/DictionaryTreePanel.vue';
 import { dictionaryQuery, groupCategoriesByParent } from './utils';
+import LucideChevronRight from '~icons/lucide/chevron-right';
 import type {
   DictionaryCategoryInfo,
   DictionaryInfo,
   DictionaryQuery,
 } from '@/types';
 import type { DictionarySearchForm, DictionaryTreeNode } from './utils';
+
+/** 左侧树使用较大的分页大小，只有字典类型超过一页时才显示分页器。 */
+const DICTIONARY_PAGE_SIZE = 50;
 
 const store = useStore();
 const canEdit = computed(() => store.hasPermission('actions.dictionary.edit'));
@@ -146,7 +168,11 @@ const failed = ref(false);
 const refreshing = ref(false);
 const treeKeyword = ref('');
 const { pageComponent, pageRange, setPageData } = usePage({
-  page: { size: 20, layout: ['slot', 'prev', 'pager', 'next'], pagerCount: 5 },
+  page: {
+    size: DICTIONARY_PAGE_SIZE,
+    layout: ['slot', 'prev', 'pager', 'next'],
+    pagerCount: 5,
+  },
 });
 const compact = useMediaQuery('(max-width: 640px)');
 
@@ -162,6 +188,47 @@ const selectedCategoryName = computed(() => {
   }
   return selectedCategory.value?.name ?? '分类已删除';
 });
+interface BreadcrumbItem {
+  id?: string;
+  name: string;
+}
+/** 面包屑按分类父级链展开；字典作为最后一级展示，分类节点可点击返回。 */
+const breadcrumbItems = computed<BreadcrumbItem[]>(() => {
+  const dictionary = selectedDictionary.value;
+  const categoryId = dictionary
+    ? dictionary.categoryId
+    : categoryFilter.value === 'all'
+      ? null
+      : categoryFilter.value;
+  if (!categoryId) {
+    if (!dictionary) {
+      return [{ name: '全部分类' }];
+    }
+    return [{ name: '未分类' }, { name: dictionary.name }];
+  }
+  const byId = new Map(
+    categories.value.map((category) => [category.id, category]),
+  );
+  const path: BreadcrumbItem[] = [];
+  const visited = new Set<string>();
+  let current = byId.get(categoryId);
+  while (current && !visited.has(current.id)) {
+    visited.add(current.id);
+    path.unshift({ id: current.id, name: current.name });
+    current = current.parentId ? byId.get(current.parentId) : undefined;
+  }
+  if (!path.length) {
+    path.push({
+      id: categoryId,
+      name: dictionary?.categoryName || '分类已删除',
+    });
+  }
+  if (dictionary) {
+    path.push({ name: dictionary.name });
+  }
+  return path;
+});
+const hasMultiplePages = computed(() => dictionaryTotal.value > DICTIONARY_PAGE_SIZE);
 const categoryGroups = computed(() =>
   groupCategoriesByParent(categories.value),
 );
@@ -422,8 +489,28 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.dictionary-workbench {
-  border: 1px solid var(--color-gray-200);
+.dictionary-breadcrumb-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.dictionary-breadcrumb-badge.is-dictionary {
+  border: 1px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+  background: var(--color-primary-white);
+  color: var(--color-primary);
+}
+
+.dictionary-breadcrumb-badge.is-category {
+  border: 1px solid color-mix(in srgb, var(--color-warning) 25%, transparent);
+  background: color-mix(in srgb, var(--color-warning) 10%, white);
+  color: var(--color-warning);
 }
 
 .dictionary-pagination {
@@ -452,11 +539,5 @@ onBeforeUnmount(() => {
 .dictionary-pagination :deep(.btn-prev),
 .dictionary-pagination :deep(.btn-next) {
   margin: 0;
-}
-
-@media (max-width: 1023px) {
-  .dictionary-workbench {
-    min-height: auto;
-  }
 }
 </style>

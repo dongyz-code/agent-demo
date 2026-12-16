@@ -1,27 +1,16 @@
 <template>
-  <section class="flex min-h-full flex-col">
-    <header class="border-b border-gray-100 px-5 py-5 md:px-6">
+  <section class="flex flex-col gap-4">
+    <header
+      class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm md:p-5"
+    >
       <div class="flex flex-wrap items-start justify-between gap-4">
-        <div class="min-w-0">
+        <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">
             <h2 class="text-lg font-semibold text-gray-900">
               {{ dictionary.name }}
             </h2>
-            <el-tag
-              v-if="dictionary.enabled"
-              type="success"
-              effect="light"
-              size="small"
-            >
-              启用
-            </el-tag>
-            <el-tag v-else type="info" effect="light" size="small">停用</el-tag>
-          </div>
-          <div
-            class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600"
-          >
             <code
-              class="rounded bg-gray-100 px-2 py-0.5 font-mono text-xs text-gray-700"
+              class="rounded bg-gray-100 px-2 py-0.5 font-mono text-xs text-gray-600"
             >
               {{ dictionary.code }}
             </code>
@@ -32,33 +21,36 @@
             >
               <lucide-copy class="size-3.5" />
             </el-button>
-            <span>{{ dictionary.categoryName || '未分类' }}</span>
-            <span>共 {{ total }} 条字典项</span>
+            <el-tag
+              v-if="dictionary.enabled"
+              type="success"
+              effect="light"
+              size="small"
+            >
+              启用
+            </el-tag>
+            <el-tag v-else type="info" effect="light" size="small">停用</el-tag>
           </div>
-          <p
-            v-if="dictionary.remark"
-            class="mt-3 max-w-2xl text-sm text-gray-600"
-          >
-            {{ dictionary.remark }}
+          <p class="mt-2 text-sm text-gray-500">
+            {{ dictionary.remark || '暂无描述备注' }}
+          </p>
+          <p class="mt-1 text-xs text-gray-400">
+            所属分类：{{ dictionary.categoryName || '未分类' }}
           </p>
         </div>
         <div
           v-if="canEdit || canDelete"
-          class="flex shrink-0 items-center gap-1"
+          class="flex shrink-0 items-center gap-2"
         >
-          <el-button
-            v-if="canEdit"
-            link
-            type="primary"
-            @click="emit('editDictionary')"
-          >
+          <el-button v-if="canEdit" size="small" @click="emit('editDictionary')">
             <lucide-pencil class="mr-1 size-3.5" />
-            编辑字典
+            编辑类型信息
           </el-button>
           <el-button
             v-if="canDelete"
-            link
+            size="small"
             type="danger"
+            plain
             @click="emit('removeDictionary')"
           >
             删除
@@ -68,131 +60,143 @@
     </header>
 
     <div
-      class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 md:px-6"
+      class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm"
     >
-      <div class="flex items-center gap-2 text-sm font-medium text-gray-800">
-        <lucide-list-checks class="text-primary size-4" />
-        字典项
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <el-button :loading="exporting" @click="exportItems">
-          <lucide-download class="mr-1.5 size-4" />
-          导出
-        </el-button>
-        <el-button v-if="canEdit" @click="importer?.open(dictionary)">
-          <lucide-upload class="mr-1.5 size-4" />
-          导入 Excel
-        </el-button>
-        <el-button
-          v-if="canEdit"
-          type="primary"
-          @click="editor?.open(dictionary.id)"
-        >
-          <lucide-plus class="mr-1.5 size-4" />
-          新增字典项
-        </el-button>
-      </div>
-    </div>
-
-    <div class="px-5 pb-1 md:px-6">
-      <v-schema-form
-        v-model="searchForm"
-        mode="search"
-        :columns="dictionarySearchColumns"
-        :layout="{ labelWidth: '72px' }"
-        @submit="handleSearchSubmit"
-        @reset="resetSearch"
-      />
-    </div>
-    <el-alert
-      v-if="failed"
-      title="字典项加载失败，请重新查询。"
-      type="error"
-      :closable="false"
-      class="mx-5 mb-3 md:mx-6"
-    />
-    <v-table
-      class="dictionary-items-table"
-      :data="tableData"
-      :rows="itemRows"
-      :loading="loading"
-      :props="{
-        emptyText: '暂无字典项，可点击“新增字典项”或“导入 Excel”添加',
-      }"
-    >
-      <template #label="{ row }">
-        <el-tag
-          :type="tagTypeMeta[row.tagType]?.elType ?? 'info'"
-          effect="light"
-          size="small"
-        >
-          {{ row.label }}
-        </el-tag>
-      </template>
-      <template #value="{ row }">
-        <span class="inline-flex items-center gap-1">
-          <code
-            class="rounded bg-gray-100 px-2 py-1 font-mono text-xs text-gray-700"
-          >
-            {{ row.value }}
-          </code>
-          <el-button link aria-label="复制字典值" @click="copyValue(row.value)">
-            <lucide-copy class="size-3.5" />
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3"
+      >
+        <div class="flex items-center gap-2 text-sm font-medium text-gray-800">
+          <lucide-list-checks class="text-primary size-4" />
+          字典项
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <el-button :loading="exporting" @click="exportItems">
+            <lucide-download class="mr-1.5 size-4" />
+            导出
           </el-button>
-        </span>
-      </template>
-      <template #isDefault="{ row }">
-        <el-tag
-          v-if="row.isDefault"
-          type="primary"
-          effect="light"
-          size="small"
-        >
-          默认
-        </el-tag>
-        <span v-else class="text-xs text-gray-400">-</span>
-      </template>
-      <template #enabled="{ row }">
-        <el-switch
-          v-if="canEdit"
-          :model-value="row.enabled"
-          :loading="switchingId === row.id"
-          :disabled="busy"
-          inline-prompt
-          active-text="启"
-          inactive-text="停"
-          @change="toggleEnabled(row)"
+          <el-button v-if="canEdit" @click="importer?.open(dictionary)">
+            <lucide-upload class="mr-1.5 size-4" />
+            导入 Excel
+          </el-button>
+          <el-button
+            v-if="canEdit"
+            type="primary"
+            @click="editor?.open(dictionary.id)"
+          >
+            <lucide-plus class="mr-1.5 size-4" />
+            新增字典项
+          </el-button>
+        </div>
+      </div>
+
+      <div class="border-b border-gray-100 px-4 py-4">
+        <v-schema-form
+          v-model="searchForm"
+          mode="search"
+          :columns="dictionarySearchColumns"
+          :layout="{ labelWidth: '72px' }"
+          @submit="handleSearchSubmit"
+          @reset="resetSearch"
         />
-        <span
-          v-else
-          class="dictionary-status"
-          :class="{ 'is-disabled': !row.enabled }"
-        >
-          <span class="size-1.5 rounded-full bg-current" />
-          {{ row.enabled ? '启用' : '停用' }}
-        </span>
-      </template>
-      <template #actions="{ row }">
-        <el-button
-          v-if="canEdit"
-          link
-          type="primary"
-          @click="editor?.open(row.dictionaryId, row)"
-        >
-          编辑
-        </el-button>
-        <el-button
-          v-if="canDelete"
-          link
-          type="danger"
-          :disabled="busy"
-          @click="remove(row)"
-        >
-          删除
-        </el-button>
-      </template>
-    </v-table>
-    <page-component @update:model-value="load()" />
+      </div>
+      <el-alert
+        v-if="failed"
+        title="字典项加载失败，请重新查询。"
+        type="error"
+        :closable="false"
+        class="mx-4 mt-4"
+      />
+      <v-table
+        class="dictionary-items-table"
+        :data="tableData"
+        :rows="itemRows"
+        :loading="loading"
+        :props="{
+          emptyText: '暂无字典项，可点击“新增字典项”或“导入 Excel”添加',
+        }"
+      >
+        <template #label="{ row }">
+          <el-tag
+            :type="tagTypeMeta[row.tagType]?.elType ?? 'info'"
+            effect="light"
+            size="small"
+          >
+            {{ row.label }}
+          </el-tag>
+        </template>
+        <template #value="{ row }">
+          <span class="inline-flex items-center gap-1">
+            <code
+              class="rounded bg-gray-100 px-2 py-1 font-mono text-xs text-gray-700"
+            >
+              {{ row.value }}
+            </code>
+            <el-button link aria-label="复制字典值" @click="copyValue(row.value)">
+              <lucide-copy class="size-3.5" />
+            </el-button>
+          </span>
+        </template>
+        <template #isDefault="{ row }">
+          <el-tag
+            v-if="row.isDefault"
+            type="primary"
+            effect="light"
+            size="small"
+          >
+            默认
+          </el-tag>
+          <span v-else class="text-xs text-gray-400">-</span>
+        </template>
+        <template #enabled="{ row }">
+          <el-switch
+            v-if="canEdit"
+            :model-value="row.enabled"
+            :loading="switchingId === row.id"
+            :disabled="busy"
+            inline-prompt
+            active-text="启"
+            inactive-text="停"
+            @change="toggleEnabled(row)"
+          />
+          <span
+            v-else
+            class="dictionary-status"
+            :class="{ 'is-disabled': !row.enabled }"
+          >
+            <span class="size-1.5 rounded-full bg-current" />
+            {{ row.enabled ? '启用' : '停用' }}
+          </span>
+        </template>
+        <template #actions="{ row }">
+          <el-button
+            v-if="canEdit"
+            link
+            type="primary"
+            @click="editor?.open(row.dictionaryId, row)"
+          >
+            编辑
+          </el-button>
+          <el-button
+            v-if="canDelete"
+            link
+            type="danger"
+            :disabled="busy"
+            @click="remove(row)"
+          >
+            删除
+          </el-button>
+        </template>
+      </v-table>
+      <div
+        class="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 px-4 py-2 text-xs text-gray-400"
+      >
+        <page-component
+          class="min-w-0 flex-1"
+          @update:model-value="load()"
+        />
+        <span class="hidden shrink-0 sm:inline">支持点击状态开关实时启停</span>
+      </div>
+    </div>
 
     <dictionary-item-dialog
       ref="editor"

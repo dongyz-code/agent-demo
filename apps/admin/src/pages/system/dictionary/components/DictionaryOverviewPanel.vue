@@ -1,9 +1,9 @@
 <template>
   <section
     v-loading="loading"
-    class="flex min-h-[420px] flex-col gap-4 p-5 md:p-6"
+    class="flex min-h-[420px] flex-col gap-4"
   >
-    <div class="rounded border border-gray-200 bg-white p-4">
+    <div class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
       <v-schema-form
         v-model="searchForm"
         mode="search"
@@ -22,7 +22,7 @@
     />
 
     <div
-      class="flex flex-col justify-between gap-4 rounded border border-gray-200 bg-gray-50 p-4 sm:flex-row sm:items-center"
+      class="flex flex-col justify-between gap-4 rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center"
     >
       <div class="min-w-0">
         <h2 class="text-lg font-semibold text-gray-900">
@@ -150,17 +150,26 @@
         <span
           class="mt-3 flex items-center justify-between border-t border-gray-100 pt-3 text-xs text-gray-500"
         >
-          进入查看
-          <lucide-chevron-right
-            class="size-4 transition-transform group-hover:translate-x-0.5"
-          />
+          <span>
+            包含
+            <strong class="font-medium text-gray-700">
+              {{ dictionary.itemCount }}
+            </strong>
+            个字典项
+          </span>
+          <span class="inline-flex items-center gap-0.5 text-primary">
+            进入查看
+            <lucide-chevron-right
+              class="size-4 transition-transform group-hover:translate-x-0.5"
+            />
+          </span>
         </span>
       </button>
     </div>
 
     <div
       v-else-if="!loading && !failed"
-      class="flex flex-col items-center rounded border border-dashed border-gray-300 px-6 py-12 text-center"
+      class="flex flex-col items-center rounded-lg border border-dashed border-gray-300 bg-white px-6 py-12 text-center shadow-sm"
     >
       <lucide-folder-search class="size-10 text-gray-300" />
       <p class="mt-4 text-sm font-medium text-gray-700">{{ emptyText }}</p>
@@ -227,9 +236,10 @@ const searchForm = computed({
   justify-content: space-between;
   gap: 12px;
   border: 1px solid var(--color-gray-200);
-  border-radius: 4px;
-  padding: 12px;
+  border-radius: 8px;
+  padding: 16px;
   background: white;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
   text-align: left;
   transition:
     border-color 160ms ease-out,

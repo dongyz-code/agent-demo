@@ -10,6 +10,8 @@ export interface DictionaryInfo {
   name: string;
   categoryId: string | null;
   categoryName: string | null;
+  /** 该字典类型下的字典项数量，供层级树与卡片展示。 */
+  itemCount: number;
   enabled: boolean;
   remark: string;
 }
@@ -51,10 +53,10 @@ export interface DictionaryItemInfo {
   remark: string;
 }
 
-/** 新建时省略 id，编辑时提交完整表单，类型编码不能修改。 */
+/** 新建时省略 id，编辑时提交完整表单，类型编码与只读统计不能修改。 */
 export type DictionaryInput = Omit<
   DictionaryInfo,
-  'id' | 'categoryName' | 'categoryId'
+  'id' | 'categoryName' | 'categoryId' | 'itemCount'
 > & { id?: string; categoryId?: string | null };
 /** 字典项编辑不能改变所属类型。 */
 export type DictionaryItemInput = Omit<DictionaryItemInfo, 'id'> & {
@@ -78,9 +80,7 @@ export interface DictionaryOption {
 }
 
 /** 管理端层级树使用的字典类型，附字典项数量徽标。 */
-export interface DictionaryTreeInfo extends DictionaryInfo {
-  itemCount: number;
-}
+export type DictionaryTreeInfo = DictionaryInfo;
 
 /** 字典类型、字典项管理与业务选项读取契约。 */
 export type DictionaryAction = ApiMultAction<{

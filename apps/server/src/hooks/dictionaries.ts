@@ -110,7 +110,7 @@ export async function listDictionaries(query: DictionaryQuery) {
     filters.push(eq(categoryMembers.category_id, query.categoryId));
   }
   const where = and(...filters);
-  const [list, totals] = await Promise.all([
+  const [list, totals, itemCounts] = await Promise.all([
     db
       .select({
         id: types.id,
@@ -133,8 +133,21 @@ export async function listDictionaries(query: DictionaryQuery) {
       .from(types)
       .leftJoin(categoryMembers, eq(categoryMembers.dictionary_id, types.id))
       .where(where),
+    db
+      .select({ dictionaryId: items.dictionary_id, value: count() })
+      .from(items)
+      .groupBy(items.dictionary_id),
   ]);
-  return { list, count: totals[0].value };
+  const countByDictionary = new Map(
+    itemCounts.map((row) => [row.dictionaryId, row.value]),
+  );
+  return {
+    list: list.map((row) => ({
+      ...row,
+      itemCount: countByDictionary.get(row.id) ?? 0,
+    })),
+    count: totals[0].value,
+  };
 }
 
 /** 管理端层级树一次性返回全量分类、字典类型与字典项数量；数据量为数百级，不分页。 */
