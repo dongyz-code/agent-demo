@@ -149,6 +149,7 @@ import { ref } from 'vue';
 import { ElAlert, ElButton } from 'element-plus';
 import { VDialog } from '@repo/ui';
 import { apiAxios, notify } from '@/utils';
+import { downloadBlob } from '../utils';
 import LucideBookOpenText from '~icons/lucide/book-open-text';
 import LucideCloudUpload from '~icons/lucide/cloud-upload';
 import LucideFileDown from '~icons/lucide/file-down';
@@ -231,14 +232,17 @@ function handleDrop(event: DragEvent) {
 function selectFile(selected: File) {
   validationError.value = '';
   if (!selected.name.toLowerCase().endsWith('.xlsx')) {
+    file.value = undefined;
     validationError.value = '文件格式不支持，请选择 .xlsx 格式的 Excel 文件。';
     return;
   }
   if (selected.size > 25 * 1024 * 1024) {
+    file.value = undefined;
     validationError.value = '文件超过 25 MB，请拆分后再导入。';
     return;
   }
   if (!selected.size) {
+    file.value = undefined;
     validationError.value = '文件内容为空，请选择有效的工作簿。';
     return;
   }
@@ -257,21 +261,18 @@ async function downloadTemplate() {
     return;
   }
   exporting.value = true;
-  let url = '';
   try {
     const response = await apiAxios.get<Blob>('/sys/dictionary/export', {
       params: { dictionaryId: dictionary.value.id },
       responseType: 'blob',
     });
-    url = URL.createObjectURL(response.data);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${dictionary.value.code}-导入模板.xlsx`;
-    link.click();
+    downloadBlob(
+      response.data,
+      `${dictionary.value.code}-导入模板.xlsx`,
+    );
+  } catch {
+    /** 请求层已统一提示错误。 */
   } finally {
-    if (url) {
-      URL.revokeObjectURL(url);
-    }
     exporting.value = false;
   }
 }
@@ -296,6 +297,8 @@ async function importFile() {
     result.value = response.data;
     notify('success', '字典项导入完成');
     emit('imported');
+  } catch {
+    /** 请求层已统一提示错误，保留已选文件便于修正后重试。 */
   } finally {
     importing.value = false;
   }

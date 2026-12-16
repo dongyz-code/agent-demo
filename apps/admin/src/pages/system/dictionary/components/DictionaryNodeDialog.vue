@@ -20,45 +20,70 @@
           <el-radio-button value="dictionary">字典类型</el-radio-button>
         </el-radio-group>
       </el-form-item>
-      <el-form-item label="所属分类">
+      <el-form-item
+        v-if="form.nodeType === 'category'"
+        label="上级分类"
+      >
+        <el-select
+          v-model="form.parentId"
+          class="w-full"
+          clearable
+          placeholder="顶级分类"
+        >
+          <el-option
+            v-for="option in parentOptions"
+            :key="option.value"
+            :label="option.label"
+            :value="option.value"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item v-else label="所属分类">
         <el-select
           v-model="form.categoryId"
           class="w-full"
           clearable
-          :disabled="form.nodeType === 'category'"
-          placeholder="无分类"
+          placeholder="未分类"
         >
           <el-option
-            v-for="category in categories"
-            :key="category.id"
-            :label="category.name"
-            :value="category.id"
+            v-for="option in categoryOptions"
+            :key="option.value"
+            :label="option.label"
+            :value="option.value"
           />
         </el-select>
       </el-form-item>
       <el-form-item
-        v-if="form.nodeType === 'category'"
-        label="分类名称"
+        :label="form.nodeType === 'category' ? '分类名称' : '类型名称'"
         prop="name"
       >
         <el-input
           v-model="form.name"
           maxlength="100"
-          placeholder="请输入分类名称"
-        />
-      </el-form-item>
-      <el-form-item v-else label="类型名称" prop="name">
-        <el-input
-          v-model="form.name"
-          maxlength="100"
-          placeholder="例如：订单状态"
+          :placeholder="
+            form.nodeType === 'category'
+              ? '请输入分类名称'
+              : '例如：订单状态'
+          "
         />
       </el-form-item>
       <el-form-item
-        v-if="form.nodeType === 'dictionary'"
-        label="类型编码"
+        v-if="form.nodeType === 'category'"
+        label="分类编码"
         prop="code"
       >
+        <div class="w-full">
+          <el-input
+            v-model="form.code"
+            maxlength="100"
+            placeholder="可选，例如：biz_order"
+          />
+          <div class="mt-1 text-xs leading-5 text-gray-500">
+            可留空；填写时以小写字母开头，仅使用小写字母、数字和下划线。
+          </div>
+        </div>
+      </el-form-item>
+      <el-form-item v-else label="类型编码" prop="code">
         <div class="w-full">
           <el-input
             v-model="form.code"
@@ -80,19 +105,20 @@
           :precision="0"
         />
       </el-form-item>
-      <el-form-item v-if="form.nodeType === 'dictionary'" label="状态">
+      <el-form-item v-else label="状态">
         <el-switch
           v-model="form.enabled"
           active-text="启用"
           inactive-text="停用"
         />
       </el-form-item>
-      <el-form-item v-if="form.nodeType === 'dictionary'" label="描述备注">
+      <el-form-item label="描述备注">
         <el-input
           v-model="form.remark"
           type="textarea"
           :rows="3"
           maxlength="500"
+          placeholder="说明该分类或字典类型的业务用途"
         />
       </el-form-item>
     </el-form>
@@ -121,8 +147,16 @@ import {
 } from 'element-plus';
 import { VDialog } from '@repo/ui';
 import { api, notify } from '@/utils';
+import {
+  DICTIONARY_CODE_PATTERN,
+  categorySelectOptions,
+} from '../utils';
 import type { FormInstance, FormRules } from 'element-plus';
-import type { DictionaryCategoryInfo, DictionaryInfo } from '@/types';
+import type {
+  DictionaryCategoryInfo,
+  DictionaryInfo,
+} from '@/types';
+import type { DictionaryTreeNode } from '../utils';
 
 type NodeType = 'category' | 'dictionary';
 
@@ -134,52 +168,113 @@ const formRef = ref<FormInstance>();
 const form = ref<{
   id?: string;
   nodeType: NodeType;
+  parentId: string | null;
+  categoryId: string | null;
   name: string;
-  code?: string;
-  categoryId?: string | null;
-  sort?: number;
-  enabled?: boolean;
-  remark?: string;
+  code: string;
+  sort: number;
+  enabled: boolean;
+  remark: string;
 }>({
-  nodeType: 'category',
-  name: '',
+  nodeType: 'dictionary',
+  parentId: null,
   categoryId: null,
+  name: '',
+  code: '',
   sort: 0,
+  enabled: true,
+  remark: '',
 });
+
 const title = computed(() => {
   if (form.value.id) {
-    return form.value.nodeType === 'category' ? '编辑分类目录' : '编辑字典类型';
+    return form.value.nodeType === 'category'
+      ? '编辑分类目录'
+      : '编辑字典类型';
   }
   return '新增字典节点';
 });
+
+const categoryOptions = computed(() => categorySelectOptions(props.categories));
+
+/** 上级分类排除自身及全部下级，避免界面提交必然被服务端拒绝的层级。 */
+const parentOptions = computed(() => {
+  const blocked = new Set<string>();
+  if (form.value.id) {
+    blocked.add(form.value.id);
+    const childrenByParent = new Map<string, string[]>();
+    for (const category of props.categories) {
+      if (!category.parentId) {
+        continue;
+      }
+      const siblings = childrenByParent.get(category.parentId);
+      if (siblings) {
+        siblings.push(category.id);
+      } else {
+        childrenByParent.set(category.parentId, [category.id]);
+      }
+    }
+    const queue = [form.value.id];
+    while (queue.length) {
+      const current = queue.shift();
+      if (!current) {
+        break;
+      }
+      for (const childId of childrenByParent.get(current) ?? []) {
+        if (blocked.has(childId)) {
+          continue;
+        }
+        blocked.add(childId);
+        queue.push(childId);
+      }
+    }
+  }
+  return categoryOptions.value.filter((option) => !blocked.has(option.value));
+});
+
 const rules = computed<FormRules>(() => {
+  const nameRule = {
+    required: true,
+    whitespace: true,
+    message:
+      form.value.nodeType === 'category' ? '请输入分类名称' : '请输入类型名称',
+    trigger: 'blur' as const,
+  };
   if (form.value.nodeType === 'category') {
     return {
-      name: [
+      name: [nameRule],
+      code: [
         {
-          required: true,
-          whitespace: true,
-          message: '请输入分类名称',
-          trigger: 'blur',
+          validator: (_rule, value, callback) => {
+            const text = typeof value === 'string' ? value.trim() : '';
+            if (text && !DICTIONARY_CODE_PATTERN.test(text)) {
+              callback(
+                new Error(
+                  '以小写字母开头，仅使用小写字母、数字和下划线',
+                ),
+              );
+              return;
+            }
+            callback();
+          },
+          trigger: 'blur' as const,
         },
       ],
     };
   }
   return {
-    name: [
+    name: [nameRule],
+    code: [
       {
         required: true,
         whitespace: true,
-        message: '请输入类型名称',
-        trigger: 'blur',
+        message: '请输入类型编码',
+        trigger: 'blur' as const,
       },
-    ],
-    code: [
-      { required: true, message: '请输入类型编码', trigger: 'blur' },
       {
-        pattern: /^[a-z][a-z0-9_]*$/,
+        pattern: DICTIONARY_CODE_PATTERN,
         message: '以小写字母开头，仅使用小写字母、数字和下划线',
-        trigger: 'blur',
+        trigger: 'blur' as const,
       },
     ],
   };
@@ -192,41 +287,68 @@ watch(
   },
 );
 
-/** 新增节点时默认挂到当前分类；分类目录本身不挂父级。 */
-function openCreate(categoryId?: string): void {
-  form.value = {
-    nodeType: 'category',
-    name: '',
-    categoryId: categoryId ?? null,
-    sort: 0,
-  };
+async function showDialog(): Promise<void> {
   visible.value = true;
-  void nextTick(() => formRef.value?.clearValidate());
+  await nextTick();
+  formRef.value?.clearValidate();
 }
 
-/** 编辑节点时按真实节点类型回填，编码保持稳定不可修改。 */
+/** 新增节点默认创建字典类型，并把当前所选分类作为归属预填。 */
+function openCreate(categoryId?: string): void {
+  form.value = {
+    nodeType: 'dictionary',
+    parentId: categoryId ?? null,
+    categoryId: categoryId ?? null,
+    name: '',
+    code: '',
+    sort: 0,
+    enabled: true,
+    remark: '',
+  };
+  void showDialog();
+}
+
+/** 编辑分类时完整回填父级、编码、排序和备注，避免保存时清空已有字段。 */
+function openCategory(category: DictionaryCategoryInfo): void {
+  form.value = {
+    id: category.id,
+    nodeType: 'category',
+    parentId: category.parentId,
+    categoryId: null,
+    name: category.name,
+    code: category.code ?? '',
+    sort: category.sort,
+    enabled: true,
+    remark: category.remark,
+  };
+  void showDialog();
+}
+
+/** 编辑字典类型时完整回填所属分类、状态和备注。 */
+function openDictionary(dictionary: DictionaryInfo): void {
+  form.value = {
+    id: dictionary.id,
+    nodeType: 'dictionary',
+    parentId: null,
+    categoryId: dictionary.categoryId,
+    name: dictionary.name,
+    code: dictionary.code,
+    sort: 0,
+    enabled: dictionary.enabled,
+    remark: dictionary.remark,
+  };
+  void showDialog();
+}
+
+/** 树节点快捷编辑入口。 */
 function openEdit(node: DictionaryTreeNode): void {
-  if (node.type === 'dictionary' && node.dictionary) {
-    form.value = {
-      id: node.dictionary.id,
-      nodeType: 'dictionary',
-      name: node.dictionary.name,
-      code: node.dictionary.code,
-      categoryId: node.dictionary.categoryId,
-      enabled: node.dictionary.enabled,
-      remark: node.dictionary.remark,
-    };
-  } else {
-    form.value = {
-      id: node.id,
-      nodeType: 'category',
-      name: node.name,
-      categoryId: null,
-      sort: 0,
-    };
+  if (node.type === 'category' && node.category) {
+    openCategory(node.category);
+    return;
   }
-  visible.value = true;
-  void nextTick(() => formRef.value?.clearValidate());
+  if (node.dictionary) {
+    openDictionary(node.dictionary);
+  }
 }
 
 async function save(): Promise<void> {
@@ -235,20 +357,25 @@ async function save(): Promise<void> {
   }
   saving.value = true;
   try {
+    const name = form.value.name.trim();
+    const remark = form.value.remark.trim();
     if (form.value.nodeType === 'category') {
       await api('/sys/dictionary/category-save', {
         id: form.value.id,
-        name: form.value.name.trim(),
-        sort: form.value.sort ?? 0,
+        parentId: form.value.parentId || null,
+        code: form.value.code.trim() || null,
+        name,
+        remark,
+        sort: form.value.sort,
       });
     } else {
       await api('/sys/dictionary/save', {
         id: form.value.id,
-        code: form.value.code ?? '',
-        name: form.value.name.trim(),
-        categoryId: form.value.categoryId,
-        enabled: form.value.enabled ?? true,
-        remark: form.value.remark ?? '',
+        code: form.value.code.trim(),
+        name,
+        categoryId: form.value.categoryId || null,
+        enabled: form.value.enabled,
+        remark,
       });
     }
     notify('success', '字典节点已保存');
@@ -259,12 +386,5 @@ async function save(): Promise<void> {
   }
 }
 
-interface DictionaryTreeNode {
-  id: string;
-  name: string;
-  type: 'root' | 'category' | 'dictionary';
-  dictionary?: DictionaryInfo;
-}
-
-defineExpose({ openCreate, openEdit });
+defineExpose({ openCreate, openEdit, openCategory, openDictionary });
 </script>

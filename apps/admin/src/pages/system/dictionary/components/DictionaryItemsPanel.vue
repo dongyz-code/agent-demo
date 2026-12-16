@@ -100,7 +100,7 @@
         mode="search"
         :columns="dictionarySearchColumns"
         :layout="{ labelWidth: '72px' }"
-        @submit="load(true)"
+        @submit="handleSearchSubmit"
         @reset="resetSearch"
       />
     </div>
@@ -121,7 +121,13 @@
       }"
     >
       <template #label="{ row }">
-        <span class="font-medium text-gray-700">{{ row.label }}</span>
+        <el-tag
+          :type="tagTypeMeta[row.tagType]?.elType ?? 'info'"
+          effect="light"
+          size="small"
+        >
+          {{ row.label }}
+        </el-tag>
       </template>
       <template #value="{ row }">
         <span class="inline-flex items-center gap-1">
@@ -134,6 +140,17 @@
             <lucide-copy class="size-3.5" />
           </el-button>
         </span>
+      </template>
+      <template #isDefault="{ row }">
+        <el-tag
+          v-if="row.isDefault"
+          type="primary"
+          effect="light"
+          size="small"
+        >
+          默认
+        </el-tag>
+        <span v-else class="text-xs text-gray-400">-</span>
       </template>
       <template #enabled="{ row }">
         <el-switch
@@ -194,7 +211,13 @@ import { copyText } from '@repo/utils-browser';
 import { api, apiAxios, confirm, notify } from '@/utils';
 import DictionaryItemDialog from './DictionaryItemDialog.vue';
 import DictionaryImportDialog from './DictionaryImportDialog.vue';
-import { dictionaryQuery, dictionarySearchColumns, itemRows } from '../utils';
+import {
+  dictionaryQuery,
+  dictionarySearchColumns,
+  downloadBlob,
+  itemRows,
+  tagTypeMeta,
+} from '../utils';
 import LucideDownload from '~icons/lucide/download';
 import LucideCopy from '~icons/lucide/copy';
 import LucideListChecks from '~icons/lucide/list-checks';
@@ -245,22 +268,16 @@ async function exportItems() {
     return;
   }
   exporting.value = true;
-  let url = '';
   try {
     const result = await apiAxios.get<Blob>('/sys/dictionary/export', {
       params: { dictionaryId: props.dictionary.id },
       responseType: 'blob',
     });
-    url = URL.createObjectURL(result.data);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${props.dictionary.code}-字典项.xlsx`;
-    link.click();
+    downloadBlob(result.data, `${props.dictionary.code}-字典项.xlsx`);
     notify('success', '字典项已导出');
+  } catch {
+    /** 请求层已统一提示错误。 */
   } finally {
-    if (url) {
-      URL.revokeObjectURL(url);
-    }
     exporting.value = false;
   }
 }
@@ -296,6 +313,10 @@ async function load(reset = false): Promise<void> {
   }
 }
 
+function handleSearchSubmit() {
+  void load(true);
+}
+
 function resetSearch() {
   searchForm.value = {};
   void load(true);
@@ -322,11 +343,12 @@ async function remove(row: DictionaryItemInfo): Promise<void> {
   });
 }
 
-/** 快捷启停只提交完整字典项，保持业务缓存失效流程一致。 */
+/** 快捷启停需提交完整字典项字段，保持回显样式、默认标记与业务缓存失效流程一致。 */
 async function toggleEnabled(row: DictionaryItemInfo): Promise<void> {
   if (switchingId.value) {
     return;
   }
+  const nextEnabled = !row.enabled;
   switchingId.value = row.id;
   try {
     await api('/sys/dictionary/item-save', {
@@ -334,17 +356,21 @@ async function toggleEnabled(row: DictionaryItemInfo): Promise<void> {
       dictionaryId: row.dictionaryId,
       label: row.label,
       value: row.value,
+      tagType: row.tagType,
+      isDefault: row.isDefault,
       sort: row.sort,
-      enabled: !row.enabled,
+      enabled: nextEnabled,
       remark: row.remark,
     });
     entries.value = entries.value.map((item) => {
       if (item.id !== row.id) {
         return item;
       }
-      return { ...item, enabled: !row.enabled };
+      return { ...item, enabled: nextEnabled };
     });
-    notify('success', `“${row.label}”已${row.enabled ? '停用' : '启用'}`);
+    notify('success', `“${row.label}”已${nextEnabled ? '启用' : '停用'}`);
+  } catch {
+    /** 请求层已统一提示错误，开关保持原状态。 */
   } finally {
     switchingId.value = undefined;
   }

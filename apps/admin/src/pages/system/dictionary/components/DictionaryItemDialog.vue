@@ -32,6 +32,24 @@
           placeholder="例如：pending"
         />
       </el-form-item>
+      <el-form-item label="回显样式">
+        <div class="w-full">
+          <el-select v-model="form.tagType" class="w-full">
+            <el-option
+              v-for="item in tagTypeOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+          <div class="mt-2 flex items-center gap-2 text-xs text-gray-500">
+            <span>预览：</span>
+            <el-tag :type="currentTagMeta.elType" effect="light" size="small">
+              {{ form.label.trim() || '字典标签' }}
+            </el-tag>
+          </div>
+        </div>
+      </el-form-item>
       <el-form-item label="排序" prop="sort">
         <el-input-number
           v-model="form.sort"
@@ -39,6 +57,14 @@
           :max="2147483647"
           :precision="0"
         />
+      </el-form-item>
+      <el-form-item label="默认项">
+        <div class="flex flex-col gap-1">
+          <el-switch v-model="form.isDefault" />
+          <span class="text-xs leading-5 text-gray-500">
+            设为默认后，同一字典下的其他默认项会自动取消。
+          </span>
+        </div>
       </el-form-item>
       <el-form-item label="状态">
         <el-switch
@@ -63,17 +89,21 @@
   </v-dialog>
 </template>
 <script setup lang="ts">
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import {
   ElButton,
   ElForm,
   ElFormItem,
   ElInput,
   ElInputNumber,
+  ElOption,
+  ElSelect,
   ElSwitch,
+  ElTag,
 } from 'element-plus';
 import { VDialog } from '@repo/ui';
 import { api, notify } from '@/utils';
+import { tagTypeMeta, tagTypeOptions } from '../utils';
 import type { FormInstance, FormRules } from 'element-plus';
 import type { DictionaryItemInfo, DictionaryItemInput } from '@/types';
 
@@ -90,10 +120,15 @@ const form = ref<DictionaryItemInput>({
   dictionaryId: '',
   label: '',
   value: '',
+  tagType: 'default',
+  isDefault: false,
   sort: 0,
   enabled: true,
   remark: '',
 });
+const currentTagMeta = computed(
+  () => tagTypeMeta[form.value.tagType] ?? tagTypeMeta.default,
+);
 const rules: FormRules = {
   label: [
     {
@@ -131,13 +166,25 @@ async function open(
     dictionaryId,
     label: '',
     value: '',
+    tagType: 'default',
+    isDefault: false,
     sort: 0,
     enabled: true,
     remark: '',
   };
   if (row) {
     title.value = '编辑字典项';
-    form.value = { ...row };
+    form.value = {
+      id: row.id,
+      dictionaryId: row.dictionaryId,
+      label: row.label,
+      value: row.value,
+      tagType: row.tagType,
+      isDefault: row.isDefault,
+      sort: row.sort,
+      enabled: row.enabled,
+      remark: row.remark,
+    };
   }
   visible.value = true;
   await nextTick();
