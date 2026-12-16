@@ -125,7 +125,7 @@
     <template #footer>
       <el-button :disabled="saving" @click="visible = false">取消</el-button>
       <el-button type="primary" :loading="saving" @click="save">
-        {{ form.id ? '保存修改' : '新增节点' }}
+        {{ saveText }}
       </el-button>
     </template>
   </v-dialog>
@@ -187,12 +187,18 @@ const form = ref<{
 });
 
 const title = computed(() => {
+  const isCategory = form.value.nodeType === 'category';
   if (form.value.id) {
-    return form.value.nodeType === 'category'
-      ? '编辑分类目录'
-      : '编辑字典类型';
+    return isCategory ? '编辑分类目录' : '编辑字典类型';
   }
-  return '新增字典节点';
+  return isCategory ? '新增分类' : '新增字典';
+});
+
+const saveText = computed(() => {
+  if (form.value.id) {
+    return '保存修改';
+  }
+  return form.value.nodeType === 'category' ? '新增分类' : '新增字典';
 });
 
 const categoryOptions = computed(() => categorySelectOptions(props.categories));
@@ -293,11 +299,26 @@ async function showDialog(): Promise<void> {
   formRef.value?.clearValidate();
 }
 
-/** 新增节点默认创建字典类型，并把当前所选分类作为归属预填。 */
-function openCreate(categoryId?: string): void {
+/** 新增分类：传入父分类时预填上级分类，未传则创建顶级分类。 */
+function openCreateCategory(parentId?: string): void {
+  form.value = {
+    nodeType: 'category',
+    parentId: parentId ?? null,
+    categoryId: null,
+    name: '',
+    code: '',
+    sort: 0,
+    enabled: true,
+    remark: '',
+  };
+  void showDialog();
+}
+
+/** 新增字典：传入分类时预填所属分类，未传则创建未分类字典。 */
+function openCreateDictionary(categoryId?: string): void {
   form.value = {
     nodeType: 'dictionary',
-    parentId: categoryId ?? null,
+    parentId: null,
     categoryId: categoryId ?? null,
     name: '',
     code: '',
@@ -386,5 +407,11 @@ async function save(): Promise<void> {
   }
 }
 
-defineExpose({ openCreate, openEdit, openCategory, openDictionary });
+defineExpose({
+  openCreateCategory,
+  openCreateDictionary,
+  openEdit,
+  openCategory,
+  openDictionary,
+});
 </script>
