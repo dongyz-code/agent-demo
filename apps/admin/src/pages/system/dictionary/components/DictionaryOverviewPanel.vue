@@ -1,9 +1,30 @@
 <template>
-  <section
-    v-loading="loading"
-    class="flex min-h-[420px] flex-col gap-4"
-  >
-    <div class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+  <section v-loading="loading" class="flex min-h-[420px] flex-col">
+    <div
+      class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-5"
+    >
+      <div class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+        <h2 class="text-base font-semibold text-gray-900">
+          {{ selectedCategoryName }}
+        </h2>
+        <span class="text-xs text-gray-500">
+          共 {{ total }} 个字典类型
+          <template v-if="childCategories.length">
+            · {{ childCategories.length }} 个子分类
+          </template>
+        </span>
+      </div>
+      <el-button
+        v-if="canEdit"
+        type="primary"
+        @click="emit('createDictionary')"
+      >
+        <lucide-plus class="mr-1.5 size-4" />
+        新增字典
+      </el-button>
+    </div>
+
+    <div class="border-b border-gray-100 px-4 py-4 md:px-5">
       <v-schema-form
         v-model="searchForm"
         mode="search"
@@ -19,51 +40,12 @@
       title="字典加载失败，请重新查询。"
       type="error"
       :closable="false"
+      class="mx-4 mt-4 md:mx-5"
     />
 
     <div
-      class="flex flex-col justify-between gap-4 rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center"
-    >
-      <div class="min-w-0">
-        <h2 class="text-lg font-semibold text-gray-900">
-          {{ selectedCategoryName }}
-        </h2>
-        <div
-          class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600"
-        >
-          <span>
-            子分类：
-            <strong class="text-gray-900">{{ childCategories.length }}</strong>
-          </span>
-          <span>
-            字典类型：
-            <strong class="text-gray-900">{{ dictionaries.length }}</strong>
-          </span>
-          <span>
-            查询总数：
-            <strong class="text-gray-900">{{ total }}</strong>
-          </span>
-        </div>
-      </div>
-      <div class="flex shrink-0 items-center gap-2">
-        <el-button v-if="canEdit" @click="emit('createCategory')">
-          <lucide-folder-plus class="mr-1.5 size-4" />
-          新增分类
-        </el-button>
-        <el-button
-          v-if="canEdit"
-          type="primary"
-          @click="emit('createDictionary')"
-        >
-          <lucide-plus class="mr-1.5 size-4" />
-          新增字典
-        </el-button>
-      </div>
-    </div>
-
-    <div
       v-if="childCategories.length || dictionaries.length"
-      class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3"
+      class="grid gap-4 p-4 md:grid-cols-2 md:p-5 2xl:grid-cols-3"
     >
       <button
         v-for="category in childCategories"
@@ -169,7 +151,7 @@
 
     <div
       v-else-if="!loading && !failed"
-      class="flex flex-col items-center rounded-lg border border-dashed border-gray-300 bg-white px-6 py-12 text-center shadow-sm"
+      class="mx-4 my-4 flex flex-col items-center rounded-lg border border-dashed border-gray-200 px-6 py-12 text-center md:mx-5"
     >
       <lucide-folder-search class="size-10 text-gray-300" />
       <p class="mt-4 text-sm font-medium text-gray-700">{{ emptyText }}</p>
@@ -194,7 +176,6 @@ import { dictionarySearchColumns } from '../utils';
 import LucideBookOpenText from '~icons/lucide/book-open-text';
 import LucideChevronRight from '~icons/lucide/chevron-right';
 import LucideFolderClosed from '~icons/lucide/folder-closed';
-import LucideFolderPlus from '~icons/lucide/folder-plus';
 import LucideFolderSearch from '~icons/lucide/folder-search';
 import LucidePlus from '~icons/lucide/plus';
 import type { DictionaryCategoryInfo, DictionaryInfo } from '@/types';
@@ -219,7 +200,6 @@ const emit = defineEmits<{
   reset: [];
   selectCategory: [categoryId: string];
   selectDictionary: [dictionaryId: string];
-  createCategory: [];
   createDictionary: [];
 }>();
 
@@ -239,7 +219,6 @@ const searchForm = computed({
   border-radius: 8px;
   padding: 16px;
   background: white;
-  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
   text-align: left;
   transition:
     border-color 160ms ease-out,

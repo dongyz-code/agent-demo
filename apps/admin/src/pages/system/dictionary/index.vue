@@ -15,10 +15,8 @@
         @select-category="selectCategory"
         @select-dictionary="selectDictionary"
         @create-category="createCategoryUnder"
-        @create-dictionary="createDictionaryUnder"
-        @edit-node="openNodeEditor"
+        @edit-category="openCategoryEditor"
         @remove-category="removeCategory"
-        @remove-dictionary="removeDictionary"
         @refresh="refreshPage"
       >
         <template #pagination>
@@ -30,9 +28,11 @@
         </template>
       </dictionary-tree-panel>
 
-      <main class="flex min-w-0 flex-col gap-4">
+      <main
+        class="flex min-w-0 flex-col overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm"
+      >
         <nav
-          class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm"
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3 md:px-5"
           aria-label="字典层级路径"
         >
           <ol class="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
@@ -40,11 +40,7 @@
               v-for="(item, index) in breadcrumbItems"
               :key="`${item.id ?? item.name}-${index}`"
             >
-              <li
-                v-if="index > 0"
-                aria-hidden="true"
-                class="text-gray-300"
-              >
+              <li v-if="index > 0" aria-hidden="true" class="text-gray-300">
                 <lucide-chevron-right class="size-4" />
               </li>
               <li class="min-w-0">
@@ -102,7 +98,6 @@
           @reset="resetSearch"
           @select-category="selectCategory"
           @select-dictionary="selectDictionary"
-          @create-category="createCategoryUnder(currentCategoryId())"
           @create-dictionary="createDictionaryUnder(currentCategoryId())"
         />
 
@@ -118,8 +113,13 @@
       </main>
     </div>
 
-    <dictionary-node-dialog
-      ref="nodeDialog"
+    <dictionary-category-dialog
+      ref="categoryDialog"
+      :categories="categories"
+      @saved="handleNodeSaved"
+    />
+    <dictionary-dialog
+      ref="dictionaryDialog"
       :categories="categories"
       @saved="handleNodeSaved"
     />
@@ -133,7 +133,8 @@ import { usePage } from '@repo/ui';
 import { useStore } from '@/models';
 import { api, confirm, notify } from '@/utils';
 import DictionaryItemsPanel from './components/DictionaryItemsPanel.vue';
-import DictionaryNodeDialog from './components/DictionaryNodeDialog.vue';
+import DictionaryCategoryDialog from './components/DictionaryCategoryDialog.vue';
+import DictionaryDialog from './components/DictionaryDialog.vue';
 import DictionaryOverviewPanel from './components/DictionaryOverviewPanel.vue';
 import DictionaryTreePanel from './components/DictionaryTreePanel.vue';
 import { dictionaryQuery, groupCategoriesByParent } from './utils';
@@ -143,7 +144,7 @@ import type {
   DictionaryInfo,
   DictionaryQuery,
 } from '@/types';
-import type { DictionarySearchForm, DictionaryTreeNode } from './utils';
+import type { DictionarySearchForm } from './utils';
 
 /** 左侧树使用较大的分页大小，只有字典类型超过一页时才显示分页器。 */
 const DICTIONARY_PAGE_SIZE = 50;
@@ -156,7 +157,8 @@ const canDelete = computed(() =>
 const canRefreshCache = computed(() =>
   store.hasPermission('actions.cache.clear'),
 );
-const nodeDialog = ref<InstanceType<typeof DictionaryNodeDialog>>();
+const categoryDialog = ref<InstanceType<typeof DictionaryCategoryDialog>>();
+const dictionaryDialog = ref<InstanceType<typeof DictionaryDialog>>();
 const searchForm = ref<DictionarySearchForm>({});
 const dictionaries = ref<DictionaryInfo[]>([]);
 const categories = ref<DictionaryCategoryInfo[]>([]);
@@ -321,20 +323,22 @@ function currentCategoryId(): string | undefined {
   return categoryFilter.value === 'all' ? undefined : categoryFilter.value;
 }
 
+/** 分类入口默认挂到当前选中的分类下，未选择分类时创建顶级分类。 */
 function createCategoryUnder(parentId?: string) {
-  nodeDialog.value?.openCreateCategory(parentId);
+  categoryDialog.value?.openCreate(parentId ?? currentCategoryId());
 }
 
+function openCategoryEditor(category: DictionaryCategoryInfo) {
+  categoryDialog.value?.openEdit(category);
+}
+
+/** 字典入口默认归属当前选中的分类，仍可在字典弹窗内调整所属分类。 */
 function createDictionaryUnder(categoryId?: string) {
-  nodeDialog.value?.openCreateDictionary(categoryId);
-}
-
-function openNodeEditor(node: DictionaryTreeNode) {
-  nodeDialog.value?.openEdit(node);
+  dictionaryDialog.value?.openCreate(categoryId);
 }
 
 function openDictionaryEditor(row: DictionaryInfo) {
-  nodeDialog.value?.openDictionary(row);
+  dictionaryDialog.value?.openEdit(row);
 }
 
 async function loadCategories() {

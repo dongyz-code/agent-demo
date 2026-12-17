@@ -8,15 +8,15 @@
       <strong class="truncate text-sm font-semibold text-gray-900">
         字典类型层级
       </strong>
-      <div v-if="canEdit" class="flex shrink-0 items-center gap-1">
-        <el-button size="small" @click="emit('createCategory')">
-          新增分类
-        </el-button>
-        <el-button type="primary" size="small" @click="emit('createDictionary')">
-          <lucide-plus class="mr-0.5 size-3.5" />
-          新增字典
-        </el-button>
-      </div>
+      <el-button
+        v-if="canEdit"
+        type="primary"
+        size="small"
+        @click="emit('createCategory')"
+      >
+        <lucide-plus class="mr-0.5 size-3.5" />
+        新增分类
+      </el-button>
     </div>
 
     <div class="px-3 py-3">
@@ -120,44 +120,32 @@
               {{ node.dictionary.itemCount }}
             </span>
           </button>
-          <span class="dictionary-node-actions">
+          <span
+            v-if="
+              node.type === 'category' &&
+              node.category &&
+              (canEdit || canDelete)
+            "
+            class="dictionary-node-actions"
+          >
             <el-button
-              v-if="canEdit && node.type === 'category'"
+              v-if="canEdit"
               link
-              aria-label="在此分类下新增分类"
+              aria-label="新增子分类"
               @click="emit('createCategory', node.id)"
             >
               <lucide-folder-plus class="size-3.5" />
             </el-button>
             <el-button
-              v-if="canEdit && node.type === 'category'"
-              link
-              aria-label="在此分类下新增字典"
-              @click="emit('createDictionary', node.id)"
-            >
-              <lucide-plus class="size-3.5" />
-            </el-button>
-            <el-button
               v-if="canEdit"
               link
-              aria-label="编辑节点"
-              @click="emit('editNode', node)"
+              aria-label="编辑分类"
+              @click="editCategoryNode(node)"
             >
               <lucide-pencil class="size-3.5" />
             </el-button>
             <el-button
-              v-if="
-                canDelete && node.type === 'dictionary' && node.dictionary
-              "
-              link
-              type="danger"
-              aria-label="删除字典"
-              @click="removeDictionaryNode(node)"
-            >
-              <lucide-trash-2 class="size-3.5" />
-            </el-button>
-            <el-button
-              v-if="canDelete && node.type === 'category'"
+              v-if="canDelete"
               link
               type="danger"
               aria-label="删除分类"
@@ -244,10 +232,8 @@ const emit = defineEmits<{
   selectCategory: [categoryId: string];
   selectDictionary: [dictionaryId: string];
   createCategory: [parentId?: string];
-  createDictionary: [categoryId?: string];
-  editNode: [node: DictionaryTreeNode];
+  editCategory: [category: DictionaryCategoryInfo];
   removeCategory: [id: string, name: string];
-  removeDictionary: [dictionary: DictionaryInfo];
   refresh: [];
 }>();
 
@@ -396,9 +382,9 @@ function selectNode(node: DictionaryTreeNode) {
   emit('selectDictionary', node.id);
 }
 
-function removeDictionaryNode(node: DictionaryTreeNode) {
-  if (node.dictionary) {
-    emit('removeDictionary', node.dictionary);
+function editCategoryNode(node: DictionaryTreeNode) {
+  if (node.category) {
+    emit('editCategory', node.category);
   }
 }
 </script>
